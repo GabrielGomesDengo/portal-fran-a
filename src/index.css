@@ -40,6 +40,7 @@ input[type=checkbox], input[type=radio] { @apply h-4 w-4 rounded border-linha-fo
 :focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
 
 @utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45; }
+@layer components {
 .btn-primario { @apply btn bg-marca text-tinta shadow-sm hover:bg-marca-esc; }
 .btn-secundario { @apply btn border border-linha-forte bg-cartao text-tinta hover:border-tinta-3 hover:bg-fundo; }
 .btn-fantasma { @apply btn px-2.5 text-tinta-2 hover:bg-tinta/5 hover:text-tinta; }
@@ -59,6 +60,7 @@ table.grade th.num { @apply text-right; }
 .num { font-variant-numeric: tabular-nums; }
 
 .pill { @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium; }
+}
 
 /* Barra de rolagem discreta em listas internas */
 .rolagem-fina { scrollbar-width: thin; }
