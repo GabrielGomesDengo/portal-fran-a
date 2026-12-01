@@ -142,4 +142,9 @@ export const FR: Record<string, string> = {
   'Mínimo de 8 caracteres.': '8 caractères minimum.', 'Aguarde…': 'Patientez…', 'Primeiro acesso?': 'Premier accès ?', 'Já tem conta?': 'Déjà un compte ?',
   'Ao aceitar, o pedido segue para o planejamento da produção.': 'En acceptant, la commande passe à la planification de la production.',
   'Cancelar este pedido? Esta ação não pode ser desfeita.': 'Annuler cette commande ? Cette action est irréversible.',
+  // Caixas fechadas
+  'Sem múltiplo de caixa cadastrado: fale com o Supply para liberar este item.': 'Pas de colisage enregistré : contactez le Supply pour débloquer ce produit.',
+  'sem múltiplo de caixa': 'sans colisage', 'Caixas fechadas': 'Cartons complets',
+  'Há itens fora de caixa fechada. Ajuste ou remova antes de enviar.': 'Certains produits ne sont pas en cartons complets. Ajustez-les ou retirez-les avant l’envoi.',
+  'Só caixas inteiras': 'Cartons entiers uniquement',
 }

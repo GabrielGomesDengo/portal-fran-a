@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Minus, PlaneTakeoff, Plus, Ship, Sparkles } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
@@ -6,6 +6,7 @@ import { carregarParametros, type Parametros } from '../../dados/parametros'
 import { listarProdutos } from '../../dados/produtos'
 import { carregarTabelaContract } from '../../dados/contractDate'
 import { criarPedido } from '../../dados/pedidos'
+import { emCaixasFechadas, qtdDeCaixas } from '../../dominio/caixas'
 import { listarCampanhas } from '../../dados/campanhas'
 import { campanhasAbertas, liberacaoSazonal, type Campanha, type Sazonalidade } from '../../dominio/campanhas'
 import { SeloSazonal, nomeSazonalidade, rotuloCampanha } from '../../components/Sazonal'
@@ -20,8 +21,10 @@ import { t, tp, nomeProduto } from '../../i18n/idioma'
 type Passo = 'envio' | 'catalogo' | 'revisao'
 type Ordem = 'relevancia' | 'preco_desc' | 'preco_asc' | 'total_desc' | 'nome'
 
-/** Unidades por caixa; produto sem múltiplo cadastrado é vendido por unidade. */
-const porCaixa = (p: Produto) => (p.multiplo_caixa && p.multiplo_caixa > 0 ? p.multiplo_caixa : 1)
+/** Unidades (ou kg) por caixa. Pedido da França é sempre em caixas fechadas. */
+const porCaixa = (p: Produto) => (p.multiplo_caixa && p.multiplo_caixa > 0 ? p.multiplo_caixa : 0)
+/** Sem múltiplo cadastrado não dá para pedir em caixa fechada: o item fica bloqueado até o cadastro ser corrigido. */
+const semMultiplo = (p: Produto) => porCaixa(p) === 0
 const um = (p: Produto) => (p.unidade.toLowerCase() === 'kg' ? 'kg' : t('un'))
 
 export function NovoPedido() {
@@ -95,15 +98,16 @@ export function NovoPedido() {
   }, [catalogo, busca, familia, ordem, soCarrinho, carrinho]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const itens = useMemo(() => Object.entries(carrinho).filter(([, cx]) => cx > 0).map(([sku, caixas]) => {
-    const p = prod(sku)!; const qtd = caixas * porCaixa(p)
+    const p = prod(sku)!; const qtd = qtdDeCaixas(caixas, porCaixa(p))
     const l = liberacao(p)
     return { sku, caixas, qtd, preco_eur: p.preco_interco_eur, total: qtd * (p.preco_interco_eur ?? 0), produto: p, bloqueado: !!l && !l.liberado }
   }).sort((a, b) => b.total - a.total), [carrinho, produtos, campanhas, dataEmbarque]) // eslint-disable-line react-hooks/exhaustive-deps
-  const bloqueados = itens.filter((i) => i.bloqueado)
+  const quebrados = itens.filter((i) => semMultiplo(i.produto) || !emCaixasFechadas(i.qtd, porCaixa(i.produto)))
+  const bloqueados = itens.filter((i) => i.bloqueado || quebrados.includes(i))
   const total = itens.reduce((s, i) => s + i.total, 0)
   const totalCaixas = itens.reduce((s, i) => s + i.caixas, 0)
 
-  const setCx = (sku: string, cx: number) => setCarrinho((c) => ({ ...c, [sku]: Math.max(0, Math.floor(cx || 0)) }))
+  const setCx = (sku: string, cx: number) => setCarrinho((c) => ({ ...c, [sku]: Math.max(0, Math.trunc(cx || 0)) }))
 
   async function enviar() {
     if (!user || !regras) return
@@ -230,7 +234,7 @@ export function NovoPedido() {
                 {familias.map(([f, n]) => <Chip key={f} ativo={familia === f} onClick={() => setFamilia(familia === f ? '' : f)}>{f.toLowerCase()} ({n})</Chip>)}
               </div>
               <div className="mt-2 hidden grid-cols-[1fr_90px_200px_110px] gap-3 px-3 text-xs font-medium text-tinta-3 md:grid">
-                <span>{t('Produto')}</span><span className="text-right">{t('Preço un.')}</span><span className="text-center">{t('Quantidade')}</span><span className="text-right">{t('Total')}</span>
+                <span>{t('Produto')}</span><span className="text-right">{t('Preço un.')}</span><span className="text-center">{t('Caixas fechadas')}</span><span className="text-right">{t('Total')}</span>
               </div>
             </div>
 
@@ -241,13 +245,14 @@ export function NovoPedido() {
             )}
             <ul className="mt-2 space-y-1.5">
               {visiveis.length === 0 && <li className="cartao text-center text-sm text-tinta-3">{t('Nenhum produto encontrado com esses filtros.')}</li>}
-              {visiveis.map((p) => { const cx = carrinho[p.sku] ?? 0; const no = cx > 0; const l = liberacao(p); const bloq = !!l && !l.liberado; return (
+              {visiveis.map((p) => { const cx = carrinho[p.sku] ?? 0; const no = cx > 0; const l = liberacao(p); const bloq = (!!l && !l.liberado) || semMultiplo(p); return (
                 <li key={p.sku} className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 transition md:grid-cols-[1fr_90px_200px_110px] ${bloq ? 'border-linha bg-fundo opacity-75' : no ? 'border-marca bg-marca-suave/70' : 'border-linha bg-cartao hover:border-linha-forte'}`}>
                   <div className="min-w-0">
                     <div className="font-medium leading-tight">{p.sazonalidade && <SeloSazonal s={p.sazonalidade} className="mr-1.5 align-middle" />}{nomeProduto(p)}</div>
+                    {semMultiplo(p) && <div className="mt-0.5 text-xs text-alerta">{t('Sem múltiplo de caixa cadastrado: fale com o Supply para liberar este item.')}</div>}
                     {bloq && l && !l.liberado && l.motivo === 'fora_embarque' && <div className="mt-0.5 text-xs text-alerta">{t('Só para {janela}. Altere a data de embarque para pedir.', { janela: janela(l.campanhas[0]) })}</div>}
                     <div className="mt-0.5 text-xs text-tinta-3">
-                      <span className="font-mono">{p.sku}</span> · {t('caixa com')} {fmtNum(porCaixa(p))} {um(p)}{p.shelf_life_dias ? ` · ${t('validade {n} dias', { n: p.shelf_life_dias })}` : ''}
+                      <span className="font-mono">{p.sku}</span> · {semMultiplo(p) ? t('sem múltiplo de caixa') : <>{t('caixa com')} {fmtNum(porCaixa(p))} {um(p)}</>}{p.shelf_life_dias ? ` · ${t('validade {n} dias', { n: p.shelf_life_dias })}` : ''}
                     </div>
                   </div>
                   <div className="text-right text-sm md:order-none">{fmtEur(p.preco_interco_eur)}<span className="text-xs text-tinta-3">/{um(p)}</span></div>
@@ -308,7 +313,8 @@ export function NovoPedido() {
           </div>
           <label className="block"><span className="rotulo">{t('Observações para a Dengo Brasil')}</span><textarea className="mt-1 w-full" rows={3} value={obs} onChange={(e) => setObs(e.target.value)} /></label>
           <p className="text-xs text-tinta-3">{t('Valores aproximados pelo preço intercompany EXW. O valor final é o da invoice comercial.')}</p>
-          {bloqueados.length > 0 && <p className="rounded-md bg-erro/10 p-3 text-sm text-erro">{tp(bloqueados.length, '{n} item sazonal está fora da janela da campanha para esta data de embarque.', '{n} itens sazonais estão fora da janela da campanha para esta data de embarque.')}</p>}
+          {quebrados.length > 0 && <p className="rounded-xl bg-erro-suave px-4 py-3 text-sm text-erro">{t('Há itens fora de caixa fechada. Ajuste ou remova antes de enviar.')}</p>}
+          {itens.some((i) => i.bloqueado) && <p className="rounded-xl bg-erro-suave px-4 py-3 text-sm text-erro">{tp(itens.filter((i) => i.bloqueado).length, '{n} item sazonal está fora da janela da campanha para esta data de embarque.', '{n} itens sazonais estão fora da janela da campanha para esta data de embarque.')}</p>}
           {erro ? <Erro erro={erro} /> : null}
           <div className="flex flex-wrap justify-between gap-2">
             <button className="btn-secundario" onClick={() => setPasso('catalogo')}><ArrowLeft size={16} aria-hidden /> {t('Voltar ao catálogo')}</button>
@@ -339,15 +345,32 @@ function Etapas({ passo, irPara, podeAvancar, temItens }: { passo: Passo; irPara
 }
 
 function Stepper({ caixas, unidades, um, onChange, rotulo, bloqueado }: { caixas: number; unidades: number; um: string; onChange: (v: number) => void; rotulo: string; bloqueado?: boolean }) {
+  const [aviso, setAviso] = useState(false)
+  const travado = useRef(false)
+  const avisar = () => { setAviso(true); window.setTimeout(() => setAviso(false), 2500) }
+  // Só caixas inteiras: vírgula/ponto não entram e os dígitos depois deles são ignorados (2,5 fica 2).
+  function tecla(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (['-', '+', 'e', 'E'].includes(e.key)) { e.preventDefault(); return }
+    if (e.key === ',' || e.key === '.') { e.preventDefault(); travado.current = true; avisar(); return }
+    if (e.key === 'Backspace' || e.key === 'Delete') { travado.current = false; return }
+    if (travado.current && /^\d$/.test(e.key)) e.preventDefault()
+  }
+  function digitar(v: string) {
+    const [inteiro, resto] = v.split(/[.,]/)
+    if (resto !== undefined) avisar()   // colou "2,5"
+    onChange(parseInt(inteiro.replace(/\D/g, ''), 10) || 0)
+  }
   return (
-    <div className="flex items-center justify-start gap-2 md:justify-center">
-      <div className="flex items-center rounded-lg border border-linha-forte bg-cartao">
+    <div className="relative flex items-center justify-start gap-2 md:justify-center">
+      <div className={`flex items-center rounded-lg border bg-cartao ${aviso ? 'border-alerta' : 'border-linha-forte'}`}>
         <button type="button" className="grid h-9 w-9 place-items-center rounded-l-lg text-tinta hover:bg-tinta/5 disabled:opacity-30" disabled={caixas <= 0} onClick={() => onChange(caixas - 1)} aria-label={`${t('Remover uma caixa de')} ${rotulo}`}><Minus size={16} aria-hidden /></button>
-        <input type="number" inputMode="numeric" min={0} className="h-9 w-14 rounded-none border-0 border-x border-linha p-0 text-center tabular-nums focus:ring-0" value={caixas || ''} placeholder="0"
-          onChange={(e) => onChange(Number(e.target.value))} aria-label={`${t('Caixas de')} ${rotulo}`} disabled={bloqueado && caixas === 0} />
+        <input type="text" inputMode="numeric" autoComplete="off" className="h-9 w-14 rounded-none border-0 border-x border-linha p-0 text-center tabular-nums focus:ring-0" value={caixas || ''} placeholder="0"
+          onKeyDown={tecla} onBlur={() => { travado.current = false }}
+          onChange={(e) => digitar(e.target.value)} aria-label={`${t('Caixas de')} ${rotulo}`} disabled={bloqueado && caixas === 0} />
         <button type="button" className="grid h-9 w-9 place-items-center rounded-r-lg text-tinta hover:bg-tinta/5 disabled:opacity-30" disabled={bloqueado} onClick={() => onChange(caixas + 1)} aria-label={`${t('Adicionar uma caixa de')} ${rotulo}`}><Plus size={16} aria-hidden /></button>
       </div>
       <span className="w-20 text-xs leading-tight text-tinta-3">{caixas > 0 ? <>{t('cx')}<br />= {fmtNum(unidades)} {um}</> : t('caixas')}</span>
+      {aviso && <span role="status" className="surgir absolute -bottom-6 left-0 whitespace-nowrap rounded-md bg-alerta-suave px-2 py-0.5 text-[11px] font-medium text-alerta md:left-1/2 md:-translate-x-1/2">{t('Só caixas inteiras')}</span>}
     </div>
   )
 }
