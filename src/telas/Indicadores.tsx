@@ -95,7 +95,7 @@ export function Indicadores() {
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
             <KpiMeta rotulo={t('Atendimento em volume')} valor={tt.fillRateVolume} meta={meta('meta_atendimento_volume', 98)} serie={dados.serie.volume} rotulosSerie={dados.serie.meses}
-              detalhe={t('{a} de {b} un/kg', { a: fmtNum(Math.round(tt.volumeAtendido)), b: fmtNum(Math.round(tt.volumeSolicitado)) })} />
+              detalhe={t('{a} de {b} UNID/kg', { a: fmtNum(Math.round(tt.volumeAtendido)), b: fmtNum(Math.round(tt.volumeSolicitado)) })} />
             <KpiMeta rotulo={t('Produtos 100% atendidos')} valor={tt.fillRateSku} meta={meta('meta_atendimento_sku', 95)} serie={dados.serie.sku} rotulosSerie={dados.serie.meses}
               detalhe={t('{a} de {b} · {p} parciais · {n} não atendidos', { a: tt.skusAtendidosTotal, b: tt.skusSolicitados, p: tt.skusParciais, n: tt.skusNaoAtendidos })} />
             <KpiMeta rotulo={t('Atendimento em valor')} valor={tt.fillRateValor} meta={meta('meta_atendimento_valor', 98)} serie={dados.serie.valor} rotulosSerie={dados.serie.meses}

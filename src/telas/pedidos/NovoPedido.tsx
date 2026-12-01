@@ -25,7 +25,7 @@ type Ordem = 'relevancia' | 'preco_desc' | 'preco_asc' | 'total_desc' | 'nome'
 const porCaixa = (p: Produto) => (p.multiplo_caixa && p.multiplo_caixa > 0 ? p.multiplo_caixa : 0)
 /** Sem múltiplo cadastrado não dá para pedir em caixa fechada: o item fica bloqueado até o cadastro ser corrigido. */
 const semMultiplo = (p: Produto) => porCaixa(p) === 0
-const um = (p: Produto) => (p.unidade.toLowerCase() === 'kg' ? 'kg' : t('un'))
+const um = (p: Produto) => (p.unidade.toLowerCase() === 'kg' ? 'kg' : t('UNID'))
 
 export function NovoPedido() {
   const { user } = useAuth()
@@ -108,7 +108,7 @@ export function NovoPedido() {
   const totalCaixas = itens.reduce((s, i) => s + i.caixas, 0)
   const totalUn = itens.filter((i) => i.produto.unidade.toLowerCase() !== 'kg').reduce((s, i) => s + i.qtd, 0)
   const totalKg = itens.filter((i) => i.produto.unidade.toLowerCase() === 'kg').reduce((s, i) => s + i.qtd, 0)
-  const rotuloTotais = [totalUn ? `${fmtNum(totalUn)} ${t('un')}` : '', totalKg ? `${fmtNum(totalKg, 3)} kg` : ''].filter(Boolean).join(' + ')
+  const rotuloTotais = [totalUn ? `${fmtNum(totalUn)} ${t('UNID')}` : '', totalKg ? `${fmtNum(totalKg, 3)} kg` : ''].filter(Boolean).join(' + ')
 
   const setCx = (sku: string, cx: number) => setCarrinho((c) => ({ ...c, [sku]: Math.max(0, Math.trunc(cx || 0)) }))
 
@@ -276,10 +276,10 @@ export function NovoPedido() {
                   </ul>
                 )}
                 {itens.length > 0 && (
-                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-tinta/[0.04] p-3">
-                    <div><div className="text-[11px] text-tinta-3">{t('Total em unidades')}</div><div className="text-base font-semibold tabular-nums">{rotuloTotais}</div></div>
-                    <div><div className="text-[11px] text-tinta-3">{t('Caixas')}</div><div className="text-base font-semibold tabular-nums">{fmtNum(totalCaixas)}</div></div>
-                  </div>
+                  <dl className="space-y-1.5 rounded-xl bg-tinta/[0.04] p-3 text-sm">
+                    <div className="flex items-baseline justify-between gap-3"><dt className="text-tinta-2">{t('Total em unidades')}</dt><dd className="whitespace-nowrap text-base font-semibold tabular-nums">{rotuloTotais}</dd></div>
+                    <div className="flex items-baseline justify-between gap-3"><dt className="text-tinta-2">{t('Caixas')}</dt><dd className="font-semibold tabular-nums">{fmtNum(totalCaixas)}</dd></div>
+                  </dl>
                 )}
                 <div className="flex items-baseline justify-between border-t border-linha pt-2"><span className="text-sm">{t('Total estimado')}</span><span className="text-xl font-semibold tabular-nums">{fmtEur(total)}</span></div>
                 <button className="btn-primario w-full py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} <ArrowRight size={16} aria-hidden /></button>
@@ -386,8 +386,8 @@ function Stepper({ caixas, porCaixa: pc, um, onChange, rotulo, bloqueado, compac
         <button type="button" className="grid h-9 w-9 place-items-center rounded-r-lg text-tinta hover:bg-tinta/5 disabled:opacity-30" disabled={bloqueado} onClick={() => onChange(caixas + 1)} aria-label={`${t('Adicionar uma caixa de')} ${rotulo}`}><Plus size={16} aria-hidden /></button>
       </div>
       {!compacto && (caixas > 0
-        ? <span className="w-24 leading-tight" aria-live="polite"><span className="block text-base font-semibold tabular-nums text-tinta">= {fmtNum(unidades, 3)} {um}</span><span className="block text-[11px] text-tinta-3">{caixas} × {fmtNum(pc, 3)} {um}</span></span>
-        : <span className="w-24 text-[11px] leading-tight text-tinta-3">{pc > 0 ? <>1 {t('cx')} = {fmtNum(pc, 3)} {um}</> : null}</span>)}
+        ? <span className="w-28 leading-tight" aria-live="polite"><span className="block whitespace-nowrap text-base font-semibold tabular-nums text-tinta">= {fmtNum(unidades, 3)} {um}</span><span className="block text-[11px] text-tinta-3">{caixas} × {fmtNum(pc, 3)} {um}</span></span>
+        : <span className="w-28 text-[11px] leading-tight text-tinta-3">{pc > 0 ? <>1 {t('cx')} = {fmtNum(pc, 3)} {um}</> : null}</span>)}
       {aviso && <span role="status" className="surgir absolute -bottom-6 left-0 whitespace-nowrap rounded-md bg-alerta-suave px-2 py-0.5 text-[11px] font-medium text-alerta md:left-1/2 md:-translate-x-1/2">{t('Só caixas inteiras')}</span>}
     </div>
   )

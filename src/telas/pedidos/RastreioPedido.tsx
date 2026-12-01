@@ -76,7 +76,7 @@ export function RastreioPedido({ dados, novo, userId, regras, recarregar }: { da
             <div className="cartao">
               <div className="flex items-baseline justify-between"><span className="text-sm font-medium text-tinta-2">{t('Produção no estoque')}</span><span className="text-lg font-semibold num">{Math.round(pctPronto! * 100)}%</span></div>
               <Barra className="mt-2" valor={pctPronto!} tom="ok" />
-              <p className="mt-2 text-xs text-tinta-3">{t('{a} de {b} unidades/kg prontas.', { a: fmtNum(pronto), b: fmtNum(planejado) })}</p>
+              <p className="mt-2 text-xs text-tinta-3">{t('{a} de {b} UNID/kg prontas.', { a: fmtNum(pronto), b: fmtNum(planejado) })}</p>
             </div>
           )}
           <Atualizacoes itens={rastreio.atualizacoes} hoje={hj} />

@@ -69,7 +69,7 @@ export function Produtos() {
                   </td>
                   <td className="min-w-72">
                     <div className="font-medium text-tinta">{p.descricao_br}</div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-tinta-3"><span className="font-mono">{p.sku}</span><span>· {p.unidade === 'Kg' ? 'kg' : 'un'}</span>{pendente(p) && <Selo tom="atencao">pendência</Selo>}</div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-tinta-3"><span className="font-mono">{p.sku}</span><span>· {p.unidade === 'Kg' ? 'kg' : 'UNID'}</span>{pendente(p) && <Selo tom="atencao">pendência</Selo>}</div>
                   </td>
                   <td className="text-xs">{p.familia}</td>
                   <td><select className="!py-1 text-xs" value={p.sazonalidade ?? ''} onChange={(e) => editar(p, { sazonalidade: (e.target.value || null) as Sazonalidade | null })} aria-label={`Sazonal ${p.sku}`}>

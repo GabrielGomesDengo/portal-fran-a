@@ -100,7 +100,7 @@ export function ImportarEstoqueSap({ pedido, itens, produtos, linhas, contract, 
           {leitura.depositos.length > 1 && !leitura.depositoUsado && <p className="text-sm text-alerta">O arquivo tem vários depósitos e todos estão sendo somados. Escolha o depósito da França.</p>}
 
           <div className="flex flex-wrap gap-2 text-sm">
-            <span className="rounded-full bg-cartao px-3 py-1 shadow-sm"><b>{fmtNum(aplicaveis.length)}</b> lotes · {fmtNum(qtdTotal, 3)} un/kg</span>
+            <span className="rounded-full bg-cartao px-3 py-1 shadow-sm"><b>{fmtNum(aplicaveis.length)}</b> lotes · {fmtNum(qtdTotal, 3)} UNID/kg</span>
             {n('lote_do_plano') + n('lote_existente') > 0 && <span className="rounded-full bg-ok/15 px-3 py-1 text-ok"><b>{n('lote_do_plano') + n('lote_existente')}</b> nos lotes do plano</span>}
             {n('extra') > 0 && <span className="rounded-full bg-alerta/15 px-3 py-1 text-alerta"><b>{n('extra')}</b> lotes extras</span>}
             {n('excedente') > 0 && <span className="rounded-full bg-fundo px-3 py-1 text-tinta-3"><b>{n('excedente')}</b> ficam no depósito</span>}
@@ -155,7 +155,7 @@ export function ImportarEstoqueSap({ pedido, itens, produtos, linhas, contract, 
             <span className="mr-auto text-xs text-tinta-3">Nada é gravado agora: os lotes vão para a tabela do recebimento para você revisar e então salvar ou concluir.</span>
             <button className="btn-secundario" onClick={onCancelar}>Cancelar</button>
             <button className="btn-primario" disabled={!aplicaveis.length}
-              onClick={() => onAplicar(conf.linhas, `${arquivo}${leitura.depositoUsado ? `, depósito ${leitura.depositoUsado}` : ''}: ${aplicaveis.length} lote(s), ${fmtNum(qtdTotal, 3)} un/kg`)}>
+              onClick={() => onAplicar(conf.linhas, `${arquivo}${leitura.depositoUsado ? `, depósito ${leitura.depositoUsado}` : ''}: ${aplicaveis.length} lote(s), ${fmtNum(qtdTotal, 3)} UNID/kg`)}>
               Preencher recebimento com {aplicaveis.length} lote(s)
             </button>
           </div>

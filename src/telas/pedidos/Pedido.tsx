@@ -220,7 +220,7 @@ export function Pedido() {
                         {itens.map((i) => { const p = prod(i.sku); const dif = i.qtd_aprovada !== null && i.qtd_aprovada !== i.qtd_solicitada; return (
                           <tr key={i.id}>
                             <td><div className="font-medium text-tinta">{p?.descricao_br ?? i.sku}</div><div className="text-xs text-tinta-3"><span className="font-mono">{i.sku}</span>{i.observacao ? ` · ${i.observacao}` : ''}</div></td>
-                            <td className="text-tinta-3">{p?.unidade === 'Kg' ? 'kg' : 'un'}</td>
+                            <td className="text-tinta-3">{p?.unidade === 'Kg' ? 'kg' : 'UNID'}</td>
                             <td className="num">{fmtNum(i.qtd_solicitada)}</td>
                             <td className="num">{i.qtd_aprovada === null ? <span className="text-tinta-3">—</span> : <span className={dif ? 'font-semibold text-alerta' : ''}>{fmtNum(i.qtd_aprovada)}</span>}</td>
                             <td className="num">{fmtEur(i.preco_eur ?? p?.preco_interco_eur)}</td>

@@ -27,7 +27,7 @@ export const ROTULO_FONTE = { get nota() { return t(FONTE.nota) }, get estoque()
 /** Cartões do resumo: volume, SKUs e valor atendidos. */
 export function CartoesAtendimento({ r, extra }: { r: ResumoAtendimento; extra?: { rotulo: string; valor: string; detalhe?: string; cor?: string }[] }) {
   const cards: { rotulo: string; valor: string; detalhe?: string; cor?: string }[] = [
-    { rotulo: t('Atendimento em volume'), valor: pct(r.fillRateVolume, 1), cor: corPct(r.fillRateVolume), detalhe: t('{a} de {b} un/kg', { a: fmtNum(Math.round(r.volumeAtendido)), b: fmtNum(Math.round(r.volumeSolicitado)) }) },
+    { rotulo: t('Atendimento em volume'), valor: pct(r.fillRateVolume, 1), cor: corPct(r.fillRateVolume), detalhe: t('{a} de {b} UNID/kg', { a: fmtNum(Math.round(r.volumeAtendido)), b: fmtNum(Math.round(r.volumeSolicitado)) }) },
     { rotulo: t('Produtos 100% atendidos'), valor: pct(r.fillRateSku, 1), cor: corPct(r.fillRateSku), detalhe: t('{a} de {b} · {p} parciais · {n} não atendidos', { a: r.skusAtendidosTotal, b: r.skusSolicitados, p: r.skusParciais, n: r.skusNaoAtendidos }) },
     { rotulo: t('Atendimento em valor'), valor: pct(r.fillRateValor, 1), cor: corPct(r.fillRateValor), detalhe: t('{a} de {b}', { a: fmtEur(r.valorAtendido), b: fmtEur(r.valorSolicitado) }) },
     ...(extra ?? []),
