@@ -7,7 +7,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { ROTULO_PERFIL, type Perfil } from '../tipos/dominio'
 import { Logo } from './Logo'
-import { Credito, MarcaDagua } from './Marca'
+import { Credito } from './Marca'
 import { t } from '../i18n/idioma'
 import { SeletorIdioma, useIdioma } from '../i18n/contexto'
 import { temPreferencia } from '../i18n/idioma'
@@ -75,7 +75,6 @@ export function Layout() {
 
   return (
     <div className="min-h-dvh">
-      <MarcaDagua />
       <header ref={cab} className="sticky top-0 z-30 border-b border-linha bg-cartao/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:h-16">
           <NavLink to="/" className="flex shrink-0 items-center gap-2.5" aria-label={t('Portal de Pedidos França')}>
@@ -136,7 +135,6 @@ export function Layout() {
                       <NavLink to="/conta" role="menuitem" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-tinta/[0.04]"><UserRound size={16} className="text-tinta-3" aria-hidden /> {t('Minha conta')}</NavLink>
                       <button type="button" role="menuitem" onClick={() => sair()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-erro hover:bg-erro-suave"><LogOut size={16} aria-hidden /> {t('Sair')}</button>
                     </div>
-                    <Credito className="border-t border-linha px-3 pb-1 pt-2 !text-[11px]" />
                   </div>
                 )}
               </div>

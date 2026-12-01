@@ -3,7 +3,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { Erro } from '../components/Carregando'
 import { Logo } from '../components/Logo'
-import { Credito, MarcaDagua } from '../components/Marca'
+import { Credito } from '../components/Marca'
 import { t } from '../i18n/idioma'
 import { SeletorIdioma } from '../i18n/contexto'
 
@@ -28,7 +28,6 @@ export function Entrar() {
 
   return (
     <div className="relative grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
-      <MarcaDagua />
       {/* Marca */}
       <aside className={`relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-12 ${foto ? 'bg-tinta' : 'bg-marca'}`}>
         {/* Foto oficial da Dengo (public/marca/login.jpg). Sem ela, o painel fica amarelo. */}
