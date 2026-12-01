@@ -1,0 +1,6 @@
+Imagens oficiais da Dengo usadas no portal (arquivo -> onde aparece):
+
+  login.jpg   painel amarelo da tela de login (computador). Horizontal ou quadrada, >= 1600 px, fundo sem texto.
+  banner.jpg  faixa no topo do início da França. Bem horizontal (ex.: 2400 x 600), assunto à direita.
+
+Enquanto o arquivo não existir, o portal mostra o visual padrão (amarelo Dengo).

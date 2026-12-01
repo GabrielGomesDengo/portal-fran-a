@@ -148,4 +148,5 @@ export const FR: Record<string, string> = {
   'Há itens fora de caixa fechada. Ajuste ou remova antes de enviar.': 'Certains produits ne sont pas en cartons complets. Ajustez-les ou retirez-les avant l’envoi.',
   'Só caixas inteiras': 'Cartons entiers uniquement',
   'Total em unidades': 'Total en unités', 'Caixas': 'Cartons',
+  'Portal criado por {nome}': 'Portail créé par {nome}',
 }

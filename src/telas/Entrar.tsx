@@ -3,6 +3,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { Erro } from '../components/Carregando'
 import { Logo } from '../components/Logo'
+import { Credito, ImagemMarca, MarcaDagua } from '../components/Marca'
 import { t } from '../i18n/idioma'
 import { SeletorIdioma } from '../i18n/contexto'
 
@@ -25,21 +26,26 @@ export function Entrar() {
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
+    <div className="relative grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
+      <MarcaDagua />
       {/* Marca */}
       <aside className="relative hidden overflow-hidden bg-marca lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <Logo tamanho={64} />
-        <div className="max-w-md">
+        {/* Foto oficial (public/marca/login.jpg): ocupa o painel com um véu amarelo para manter o texto legível */}
+        <ImagemMarca arquivo="login.jpg" className="absolute inset-0 h-full w-full object-cover">
+          <span className="absolute inset-0 bg-gradient-to-t from-marca via-marca/80 to-marca/30" aria-hidden />
+        </ImagemMarca>
+        <span className="relative"><Logo tamanho={64} /></span>
+        <div className="relative max-w-md">
           <p className="text-4xl font-semibold leading-tight tracking-tight text-tinta">{t('Pedidos da França, do pedido ao embarque, num só lugar.')}</p>
           <p className="mt-4 text-base text-tinta/75">{t('Acompanhe cada etapa: análise, produção, documentos e chegada.')}</p>
         </div>
-        <p className="text-sm text-tinta/60">Dengo Chocolates · Dengo Europe</p>
+        <div className="relative space-y-1"><p className="text-sm text-tinta/70">Dengo Chocolates · Dengo Europe</p><Credito className="!text-tinta/60" /></div>
         <span className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-white/25" aria-hidden />
         <span className="pointer-events-none absolute -right-10 top-24 h-40 w-40 rounded-full bg-white/15" aria-hidden />
       </aside>
 
       {/* Formulário */}
-      <main className="flex flex-col px-6 py-8 sm:px-10">
+      <main className="relative z-[1] flex flex-col px-6 py-8 sm:px-10">
         <div className="flex items-center justify-between">
           <span className="lg:hidden"><Logo tamanho={40} /></span>
           <span className="ml-auto"><SeletorIdioma /></span>
@@ -68,6 +74,7 @@ export function Entrar() {
             {modo === 'entrar' ? t('Primeiro acesso?') : t('Já tem conta?')}{' '}
             <button type="button" className="font-semibold text-tinta underline-offset-2 hover:underline" onClick={() => setModo(modo === 'entrar' ? 'cadastrar' : 'entrar')}>{modo === 'entrar' ? t('Criar conta') : t('Entrar')}</button>
           </p>
+          <Credito className="mt-10 text-center lg:hidden" />
         </div>
       </main>
     </div>
