@@ -3,7 +3,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { Erro } from '../components/Carregando'
 import { Logo } from '../components/Logo'
-import { Credito, ImagemMarca, MarcaDagua } from '../components/Marca'
+import { Credito, MarcaDagua } from '../components/Marca'
 import { t } from '../i18n/idioma'
 import { SeletorIdioma } from '../i18n/contexto'
 
@@ -13,6 +13,7 @@ export function Entrar() {
   const [nome, setNome] = useState(''); const [email, setEmail] = useState(''); const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<unknown>(null); const [aviso, setAviso] = useState(''); const [ocupado, setOcupado] = useState(false)
   const [verSenha, setVerSenha] = useState(false)
+  const [foto, setFoto] = useState(true)
 
   async function enviar(e: FormEvent) {
     e.preventDefault(); setErro(null); setAviso(''); setOcupado(true)
@@ -29,19 +30,26 @@ export function Entrar() {
     <div className="relative grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <MarcaDagua />
       {/* Marca */}
-      <aside className="relative hidden overflow-hidden bg-marca lg:flex lg:flex-col lg:justify-between lg:p-12">
-        {/* Foto oficial (public/marca/login.jpg): ocupa o painel com um véu amarelo para manter o texto legível */}
-        <ImagemMarca arquivo="login.jpg" className="absolute inset-0 h-full w-full object-cover">
-          <span className="absolute inset-0 bg-gradient-to-t from-marca via-marca/80 to-marca/30" aria-hidden />
-        </ImagemMarca>
-        <span className="relative"><Logo tamanho={64} /></span>
+      <aside className={`relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-12 ${foto ? 'bg-tinta' : 'bg-marca'}`}>
+        {/* Foto oficial da Dengo (public/marca/login.jpg). Sem ela, o painel fica amarelo. */}
+        {foto && <>
+          <img src="/marca/login.jpg" alt="" onError={() => setFoto(false)} className="absolute inset-0 h-full w-full object-cover" decoding="async" />
+          <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/10" aria-hidden />
+        </>}
+        {!foto && <>
+          <span className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-white/25" aria-hidden />
+          <span className="pointer-events-none absolute -right-10 top-24 h-40 w-40 rounded-full bg-white/15" aria-hidden />
+        </>}
+        <span className="relative"><Logo tamanho={64} className="shadow-lg" /></span>
         <div className="relative max-w-md">
-          <p className="text-4xl font-semibold leading-tight tracking-tight text-tinta">{t('Pedidos da França, do pedido ao embarque, num só lugar.')}</p>
-          <p className="mt-4 text-base text-tinta/75">{t('Acompanhe cada etapa: análise, produção, documentos e chegada.')}</p>
+          <span className={`mb-5 block h-1 w-14 rounded-full ${foto ? 'bg-marca' : 'bg-tinta'}`} aria-hidden />
+          <p className={`text-4xl font-semibold leading-tight tracking-tight ${foto ? 'text-white' : 'text-tinta'}`}>{t('Pedidos da França, do pedido ao embarque, num só lugar.')}</p>
+          <p className={`mt-4 text-base ${foto ? 'text-white/80' : 'text-tinta/75'}`}>{t('Acompanhe cada etapa: análise, produção, documentos e chegada.')}</p>
+          <div className="mt-10 space-y-1">
+            <p className={`text-sm ${foto ? 'text-white/75' : 'text-tinta/70'}`}>Dengo Chocolates · Dengo Europe</p>
+            <Credito className={foto ? '!text-white/60' : '!text-tinta/60'} />
+          </div>
         </div>
-        <div className="relative space-y-1"><p className="text-sm text-tinta/70">Dengo Chocolates · Dengo Europe</p><Credito className="!text-tinta/60" /></div>
-        <span className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-white/25" aria-hidden />
-        <span className="pointer-events-none absolute -right-10 top-24 h-40 w-40 rounded-full bg-white/15" aria-hidden />
       </aside>
 
       {/* Formulário */}

@@ -59,7 +59,7 @@ function InicioFranca({ base, nome }: { base: Base; nome: string }) {
         <span className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/25" aria-hidden />
         <span className="pointer-events-none absolute -bottom-24 right-32 h-56 w-56 rounded-full bg-white/15" aria-hidden />
         <ImagemMarca arquivo="banner.jpg" className="absolute inset-y-0 right-0 hidden h-full w-3/5 object-cover sm:block">
-          <span className="absolute inset-y-0 right-0 hidden w-3/5 bg-gradient-to-r from-marca via-marca/40 to-transparent sm:block" aria-hidden />
+          <span className="absolute inset-y-0 right-0 hidden w-3/5 bg-gradient-to-r from-marca from-0% via-marca/0 via-35% to-transparent sm:block" aria-hidden />
         </ImagemMarca>
         <div className="relative max-w-lg">
           <h1 className="text-3xl font-semibold tracking-tight text-tinta sm:text-4xl">{t('Olá, {nome}', { nome: nome.split(' ')[0] })}</h1>
