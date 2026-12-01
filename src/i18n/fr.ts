@@ -125,4 +125,11 @@ export const FR: Record<string, string> = {
   '{n} itens sazonais estão fora da janela da campanha para esta data de embarque.': "{n} produits saisonniers sont hors de la période de la campagne pour cette date d'expédition.",
   // Navegação
   'Cadastros': 'Référentiels', 'Novo': 'Nouvelle',
+  // Indicadores com meta
+  'Meta': 'Objectif', 'sem dados': 'sans données', 'na meta': "dans l'objectif", '{d} p.p. abaixo da meta': "{d} pts sous l'objectif",
+  'Pedido × atendimento dos pedidos faturados.': 'Commande × livraison des commandes facturées.', 'Como calculamos': 'Méthode de calcul',
+  'Atendido = quantidade faturada na invoice; antes da invoice, usamos o que já está no estoque como prévia.': 'Livré = quantité facturée ; avant la facture, nous utilisons le stock disponible comme aperçu.',
+  'Os cartões consolidam só pedidos faturados; os em produção aparecem na lista, fora da média.': 'Les indicateurs ne consolident que les commandes facturées ; celles en production apparaissent dans la liste, hors moyenne.',
+  'Ainda sem pedidos faturados neste filtro': 'Pas encore de commande facturée avec ce filtre', 'Os indicadores consolidados aparecem quando a primeira invoice for emitida.': 'Les indicateurs consolidés apparaîtront avec la première facture.',
+  'Pontualidade': 'Ponctualité', '{n} pedido(s) liberado(s) até a data de embarque': "{n} commande(s) prête(s) avant la date d'expédition",
 }

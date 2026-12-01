@@ -8,11 +8,13 @@ import { calcularCiclo, ETAPAS } from '../dominio/ciclo'
 import { calcularOtif } from '../dominio/otif'
 import { regrasDoModal } from '../dominio/modal'
 import { somarDias } from '../dominio/calendario'
-import { BarraPct, CartoesAtendimento, PillSituacao, ROTULO_FONTE, TabelaAtendimento, corPct, pct } from '../components/Atendimento'
+import { BarraPct, KpiMeta, PillSituacao, ROTULO_FONTE, TabelaAtendimento, corPct, pct } from '../components/Atendimento'
 import { Carregando, Erro } from '../components/Carregando'
 import { fmtData, fmtEur, fmtNum, hoje } from '../lib/formatos'
 import { ROTULO_STATUS, type Pedido } from '../tipos/dominio'
-import { t, nomeProduto } from '../i18n/idioma'
+import { t, nomeProduto, localeAtual } from '../i18n/idioma'
+import { BarChart3, ChevronDown, ChevronRight, Info } from 'lucide-react'
+import { Abas, CabecalhoPagina, Vazio } from '../components/ui'
 
 type Aba = 'pedidos' | 'produtos' | 'familias' | 'ciclo' | 'otif'
 type Periodo = 'todos' | '90' | 'ano'
@@ -53,39 +55,61 @@ export function Indicadores() {
     const total = consolidar(comAtend.map((x) => x.r))
     const shelf = comAtend.reduce((s, x) => ({ ok: s.ok + x.shelf.ok, total: s.total + x.shelf.total }), { ok: 0, total: 0 })
     const liberados = porPedido.filter((x) => x.noPrazo !== null)
-    return { nome, porPedido, comAtend, emAndamento, total, shelf, pontualidade: liberados.length ? liberados.filter((x) => x.noPrazo).length / liberados.length : null, liberados: liberados.length }
+    // Tendência: últimos 6 meses de embarque
+    const meses = Array.from(new Set(porPedido.map((x) => x.p.data_embarque.slice(0, 7)))).sort().slice(-6)
+    const doMes = (m: string) => comAtend.filter((x) => x.p.data_embarque.startsWith(m))
+    const serie = {
+      meses: meses.map((m) => new Date(`${m}-15T12:00:00`).toLocaleDateString(localeAtual(), { month: 'short', year: '2-digit' })),
+      volume: meses.map((m) => { const r = doMes(m); return r.length ? consolidar(r.map((x) => x.r)).fillRateVolume : null }),
+      sku: meses.map((m) => { const r = doMes(m); return r.length ? consolidar(r.map((x) => x.r)).fillRateSku : null }),
+      valor: meses.map((m) => { const r = doMes(m); return r.length ? consolidar(r.map((x) => x.r)).fillRateValor : null }),
+      shelf: meses.map((m) => { const r = doMes(m); const o = r.reduce((a, x) => a + x.shelf.ok, 0), tt = r.reduce((a, x) => a + x.shelf.total, 0); return tt ? o / tt : null }),
+      pont: meses.map((m) => { const r = liberados.filter((x) => x.p.data_embarque.startsWith(m)); return r.length ? r.filter((x) => x.noPrazo).length / r.length : null }),
+    }
+    return { nome, porPedido, comAtend, emAndamento, total, shelf, pontualidade: liberados.length ? liberados.filter((x) => x.noPrazo).length / liberados.length : null, liberados: liberados.length, serie }
   }, [base, periodo, modal])
 
   if (erro) return <Erro erro={erro} />
   if (!base || !dados || !perfil) return <Carregando />
   const abas: [Aba, string][] = interno ? [['pedidos', t('Por pedido')], ['produtos', t('Por produto')], ['familias', t('Por família')], ['ciclo', t('Ciclo do pedido')], ['otif', 'OTIF']] : [['pedidos', t('Por pedido')], ['produtos', t('Por produto')]]
 
+  const meta = (chave: string, padrao: number) => { const v = Number(base.params[chave]); return (Number.isFinite(v) && v > 0 ? v : padrao) / 100 }
+  const tt = dados.total
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">{interno ? t('Indicadores') : t('Seus indicadores')}</h1>
-          <p className="text-sm text-tinta-2">{t('Pedido × atendimento. Atendido = quantidade faturada na invoice; antes da invoice, usamos o que já está no estoque como prévia.')}</p>
-        </div>
-        <div className="flex flex-wrap gap-2 text-sm">
+    <div className="space-y-6">
+      <CabecalhoPagina
+        titulo={interno ? t('Indicadores') : t('Seus indicadores')}
+        subtitulo={<span className="inline-flex flex-wrap items-center gap-1">{t('Pedido × atendimento dos pedidos faturados.')}
+          <details className="group relative inline-block"><summary className="inline-flex cursor-pointer list-none items-center gap-1 text-tinta-3 hover:text-tinta"><Info size={14} aria-hidden /> {t('Como calculamos')}</summary>
+            <div className="absolute left-0 z-20 mt-2 w-80 rounded-xl border border-linha bg-cartao p-4 text-xs text-tinta-2 shadow-lg">{t('Atendido = quantidade faturada na invoice; antes da invoice, usamos o que já está no estoque como prévia.')} {t('Os cartões consolidam só pedidos faturados; os em produção aparecem na lista, fora da média.')}</div>
+          </details></span>}
+        acoes={<>
           <select value={periodo} onChange={(e) => setPeriodo(e.target.value as Periodo)} aria-label={t('Período')}><option value="todos">{t('Todos os embarques')}</option><option value="90">{t('Embarques dos últimos 90 dias')}</option><option value="ano">{t('Embarques deste ano')}</option></select>
           <select value={modal} onChange={(e) => setModal(e.target.value as typeof modal)} aria-label={t('Modal')}><option value="todos">{t('Aéreo e marítimo')}</option><option value="aereo">{t('Aéreo')}</option><option value="maritimo">{t('Marítimo')}</option></select>
-        </div>
-      </header>
+        </>}
+      />
 
       {dados.comAtend.length === 0 ? (
-        <div className="cartao text-center text-sm text-tinta-3">{t('Ainda não há pedidos faturados neste filtro. Os indicadores consolidados aparecem quando a primeira invoice for emitida.')}{dados.emAndamento > 0 && ` ${t('{n} pedido(s) em produção podem ser acompanhados na lista abaixo.', { n: dados.emAndamento })}`}</div>
+        <Vazio icone={BarChart3} titulo={t('Ainda sem pedidos faturados neste filtro')} texto={<>{t('Os indicadores consolidados aparecem quando a primeira invoice for emitida.')}{dados.emAndamento > 0 && ` ${t('{n} pedido(s) em produção podem ser acompanhados na lista abaixo.', { n: dados.emAndamento })}`}</>} />
       ) : (
-        <CartoesAtendimento r={dados.total} extra={[
-          { rotulo: t('Shelf life na chegada'), valor: pct(dados.shelf.total ? dados.shelf.ok / dados.shelf.total : null, 1), cor: corPct(dados.shelf.total ? dados.shelf.ok / dados.shelf.total : null), detalhe: t('{a} de {b} lotes dentro do contract date', { a: dados.shelf.ok, b: dados.shelf.total }) },
-        ]} />
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
+            <KpiMeta rotulo={t('Atendimento em volume')} valor={tt.fillRateVolume} meta={meta('meta_atendimento_volume', 98)} serie={dados.serie.volume} rotulosSerie={dados.serie.meses}
+              detalhe={t('{a} de {b} un/kg', { a: fmtNum(Math.round(tt.volumeAtendido)), b: fmtNum(Math.round(tt.volumeSolicitado)) })} />
+            <KpiMeta rotulo={t('Produtos 100% atendidos')} valor={tt.fillRateSku} meta={meta('meta_atendimento_sku', 95)} serie={dados.serie.sku} rotulosSerie={dados.serie.meses}
+              detalhe={t('{a} de {b} · {p} parciais · {n} não atendidos', { a: tt.skusAtendidosTotal, b: tt.skusSolicitados, p: tt.skusParciais, n: tt.skusNaoAtendidos })} />
+            <KpiMeta rotulo={t('Atendimento em valor')} valor={tt.fillRateValor} meta={meta('meta_atendimento_valor', 98)} serie={dados.serie.valor} rotulosSerie={dados.serie.meses}
+              detalhe={t('{a} de {b}', { a: fmtEur(tt.valorAtendido), b: fmtEur(tt.valorSolicitado) })} />
+            <KpiMeta rotulo={t('Shelf life na chegada')} valor={dados.shelf.total ? dados.shelf.ok / dados.shelf.total : null} meta={meta('meta_shelf_life', 95)} serie={dados.serie.shelf} rotulosSerie={dados.serie.meses}
+              detalhe={t('{a} de {b} lotes dentro do contract date', { a: dados.shelf.ok, b: dados.shelf.total })} />
+            <KpiMeta rotulo={t('Pontualidade')} valor={dados.pontualidade} meta={meta('meta_pontualidade', 95)} serie={dados.serie.pont} rotulosSerie={dados.serie.meses}
+              detalhe={t('{n} pedido(s) liberado(s) até a data de embarque', { n: dados.liberados })} />
+          </div>
+          <p className="text-xs text-tinta-3">{t('Consolidado de {n} pedido(s) faturado(s).', { n: dados.comAtend.length })}{dados.emAndamento > 0 && ` ${t('{n} pedido(s) em produção ficam fora da média até a invoice.', { n: dados.emAndamento })}`}</p>
+        </div>
       )}
-      {dados.comAtend.length > 0 && <p className="text-xs text-tinta-3">{t('Consolidado de {n} pedido(s) faturado(s).', { n: dados.comAtend.length })}{dados.emAndamento > 0 && ` ${t('{n} pedido(s) em produção ficam fora da média até a invoice.', { n: dados.emAndamento })}`}</p>}
-      {dados.liberados > 0 && <p className="text-sm text-tinta-2">{t('Pontualidade da liberação para embarque')}: <b className={corPct(dados.pontualidade)}>{pct(dados.pontualidade)}</b> {t('dos {n} pedidos liberados até a data de embarque.', { n: dados.liberados })}</p>}
 
-      <nav className="flex flex-wrap gap-1 border-b border-linha" aria-label={t('Visões')}>
-        {abas.map(([k, r]) => <button key={k} onClick={() => setAba(k)} className={`-mb-px border-b-2 px-3 py-2 text-sm ${aba === k ? 'border-tinta font-semibold' : 'border-transparent text-tinta-2 hover:text-tinta'}`}>{r}</button>)}
-      </nav>
+      <Abas abas={abas.map(([id, rotulo]) => ({ id, rotulo }))} ativa={aba} onChange={setAba} />
 
       {aba === 'pedidos' && <PorPedido linhas={dados.porPedido} nome={dados.nome} interno={interno} />}
       {aba === 'produtos' && <PorProduto linhas={dados.comAtend} base={base} interno={interno} />}
@@ -105,9 +129,9 @@ function PorPedido({ linhas, nome, interno }: { linhas: LinhaPedido[]; nome: (s:
         <tbody>
           {linhas.map(({ p, linhas: ls, r, shelf }) => { const ab = aberto === p.id; const pend = r.fonte === 'pendente'; return (
             <Fragment key={p.id}>
-              <tr className={`cursor-pointer hover:bg-fundo ${ab ? 'bg-marca/10' : ''}`} onClick={() => setAberto(ab ? null : p.id)}>
-                <td className="w-6 text-tinta-3">{ab ? '▾' : '▸'}</td>
-                <td><div className="whitespace-nowrap font-mono">{p.numero}</div>{p.fora_prazo && <span className="pill bg-alerta/15 text-alerta">{t('fora do prazo')}</span>}</td>
+              <tr className={`cursor-pointer hover:bg-fundo ${ab ? 'bg-tinta/[0.03]' : ''}`} onClick={() => setAberto(ab ? null : p.id)}>
+                <td className="w-6 text-tinta-3">{ab ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}</td>
+                <td><div className="whitespace-nowrap font-mono">{p.numero}</div>{p.fora_prazo && <span className="pill bg-alerta-suave text-alerta">{t('fora do prazo')}</span>}</td>
                 <td>{p.modal === 'maritimo' ? t('Marítimo') : t('Aéreo')}</td><td>{fmtData(p.data_embarque)}</td>
                 <td className="text-xs">{t(ROTULO_STATUS[p.status])}<div className="text-tinta-3">{r.fonte === 'nota' ? t('em nota') : r.fonte === 'estoque' ? t('prévia estoque') : ''}</div></td>
                 {r.fonte === 'nota' ? <>
@@ -117,7 +141,7 @@ function PorPedido({ linhas, nome, interno }: { linhas: LinhaPedido[]; nome: (s:
                 <td className={`tabular-nums ${corPct(shelf.total ? shelf.ok / shelf.total : null)}`}>{shelf.total ? `${shelf.ok}/${shelf.total} ${t('lotes')}` : '—'}</td>
               </tr>
               {ab && <tr><td colSpan={11} className="bg-fundo p-3">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t('Linha a linha')} · <span className="text-tinta-3">{ROTULO_FONTE[r.fonte]}</span></span><Link className="underline" to={`/pedidos/${p.id}`}>{t('Abrir pedido')} →</Link></div>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t('Linha a linha')} · <span className="text-tinta-3">{ROTULO_FONTE[r.fonte]}</span></span><Link className="inline-flex items-center gap-1 font-medium hover:underline" to={`/pedidos/${p.id}`}>{t('Abrir pedido')} <ChevronRight size={14} aria-hidden /></Link></div>
                 <div className="rounded-lg border border-linha bg-cartao"><TabelaAtendimento linhas={ls} nome={nome} interno={interno} /></div>
               </td></tr>}
             </Fragment>) })}
@@ -150,8 +174,8 @@ function TabelaAgregada({ itens, titulo, nome }: { itens: AgSku[]; titulo: strin
         <tbody>
           {itens.map((a) => { const ab = aberto === a.chave; return (
             <Fragment key={a.chave}>
-              <tr className={`cursor-pointer hover:bg-fundo ${ab ? 'bg-marca/10' : ''}`} onClick={() => setAberto(ab ? null : a.chave)}>
-                <td className="w-6 text-tinta-3">{ab ? '▾' : '▸'}</td>
+              <tr className={`cursor-pointer hover:bg-fundo ${ab ? 'bg-tinta/[0.03]' : ''}`} onClick={() => setAberto(ab ? null : a.chave)}>
+                <td className="w-6 text-tinta-3">{ab ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}</td>
                 <td><div className="font-medium">{a.rotulo}</div>{nome && <div className="font-mono text-xs text-tinta-3">{a.chave}</div>}</td>
                 <td className="text-right">{a.pedidos}</td><td className="text-right tabular-nums">{fmtNum(a.solicitado, 3)}</td><td className="text-right tabular-nums">{fmtNum(a.atendido, 3)}</td>
                 <td><BarraPct v={a.solicitado ? a.atendido / a.solicitado : null} largura="w-16" /></td>
