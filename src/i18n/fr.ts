@@ -132,4 +132,7 @@ export const FR: Record<string, string> = {
   'Os cartões consolidam só pedidos faturados; os em produção aparecem na lista, fora da média.': 'Les indicateurs ne consolident que les commandes facturées ; celles en production apparaissent dans la liste, hors moyenne.',
   'Ainda sem pedidos faturados neste filtro': 'Pas encore de commande facturée avec ce filtre', 'Os indicadores consolidados aparecem quando a primeira invoice for emitida.': 'Les indicateurs consolidés apparaîtront avec la première facture.',
   'Pontualidade': 'Ponctualité', '{n} pedido(s) liberado(s) até a data de embarque': "{n} commande(s) prête(s) avant la date d'expédition",
+  // Início da França
+  'Pedido {n} recusado pelo Supply': 'Commande {n} refusée par le Supply', 'O Supply ajustou o pedido {n}': 'Le Supply a ajusté la commande {n}',
+  'Veja as mudanças e responda para o pedido seguir.': 'Consultez les modifications et répondez pour que la commande avance.', 'Responder': 'Répondre',
 }

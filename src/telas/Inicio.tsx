@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CalendarClock, CheckCircle2, ChevronRight, Clock3, Inbox, Layers, PlaneTakeoff, Plus, Ship } from 'lucide-react'
+import { ArrowRight, CalendarClock, CalendarRange, CheckCircle2, ChevronRight, Clock3, Inbox, Layers, MessageSquareReply, Package, PlaneTakeoff, Plus, Ship } from 'lucide-react'
 import { CabecalhoPagina, Kpi, Selo, Vazio } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { listarPedidos, listarTodosEventos, listarTodosItens } from '../dados/pedidos'
@@ -46,34 +46,70 @@ export function Inicio() {
 const totalPedido = (p: Pedido, itens: PedidoItem[]) => itens.filter((i) => i.pedido_id === p.id).reduce((s, i) => s + (i.preco_eur ?? 0) * (i.qtd_aprovada ?? i.qtd_solicitada), 0)
 
 function InicioFranca({ base, nome }: { base: Base; nome: string }) {
-  const ativos = base.pedidos.filter((p) => !['concluido', 'cancelado'].includes(p.status))
-  const historico = base.pedidos.filter((p) => ['concluido', 'cancelado'].includes(p.status))
+  const ativos = base.pedidos.filter((p) => !['concluido', 'cancelado'].includes(p.status)).sort((a, b) => Number(MINHA_VEZ.franca.includes(b.status)) - Number(MINHA_VEZ.franca.includes(a.status)) || a.data_embarque.localeCompare(b.data_embarque))
+  const historico = base.pedidos.filter((p) => ['concluido', 'cancelado'].includes(p.status)).sort((a, b) => b.data_embarque.localeCompare(a.data_embarque))
   const acao = ativos.filter((p) => MINHA_VEZ.franca.includes(p.status))
+  const abertas = campanhasAbertas(base.campanhas, hoje())
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-2xl font-semibold">{t('Olá, {nome}', { nome: nome.split(' ')[0] })}</h1><p className="text-sm text-tinta-2">{t('Acompanhe seus pedidos à Dengo Brasil.')}</p></div>
-        <Link to="/pedidos/novo" className="btn-primario px-5 py-3">+ {t('Novo pedido')}</Link>
-      </div>
-      {campanhasAbertas(base.campanhas, hoje()).map((c) => (
-        <Link key={c.id} to="/pedidos/novo" className="flex flex-wrap items-center gap-2 rounded-lg border border-marca/60 bg-cartao p-3 text-sm transition hover:shadow-md">
-          <SeloSazonal s={c.sazonalidade} />
-          <span><b>{t('Campanha {nome} aberta', { nome: rotuloCampanha(c) })}</b> · {t('pedidos até {ate}', { ate: fmtData(c.pedidos_ate) })}{c.embarque_de && c.embarque_ate ? ` · ${t('embarques de {de} a {ate}', { de: fmtData(c.embarque_de), ate: fmtData(c.embarque_ate) })}` : ''}</span>
-          <span className="ml-auto font-semibold underline">{t('Ver produtos da campanha')} →</span>
+      <CabecalhoPagina
+        titulo={t('Olá, {nome}', { nome: nome.split(' ')[0] })}
+        subtitulo={t('Acompanhe seus pedidos à Dengo Brasil.')}
+        acoes={<Link to="/pedidos/novo" className="btn-primario px-5 py-2.5"><Plus size={16} aria-hidden /> {t('Novo pedido')}</Link>}
+      />
+
+      {acao.map((p) => (
+        <Link key={p.id} to={`/pedidos/${p.id}`} className="flex flex-col gap-3 rounded-2xl border border-marca bg-marca-suave px-5 py-4 transition hover:shadow-md sm:flex-row sm:items-center">
+          <span className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-marca text-tinta"><MessageSquareReply size={20} aria-hidden /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-tinta">{p.status === 'recusado_supply' ? t('Pedido {n} recusado pelo Supply', { n: p.numero }) : t('O Supply ajustou o pedido {n}', { n: p.numero })}</span>
+            <span className="block text-sm text-tinta-2">{t('Veja as mudanças e responda para o pedido seguir.')}</span>
+          </span>
+          </span>
+          <span className="btn-primario pointer-events-none w-full sm:w-auto">{t('Responder')} <ArrowRight size={16} aria-hidden /></span>
         </Link>
       ))}
-      {acao.length > 0 && (
-        <div className="rounded-lg border border-marca bg-marca/15 p-3 text-sm"><b>{t('{n} pedido(s) precisam da sua resposta:', { n: acao.length })}</b> {acao.map((p) => <Link key={p.id} className="ml-2 underline" to={`/pedidos/${p.id}`}>{p.numero}</Link>)}</div>
-      )}
+
+      {abertas.map((c) => (
+        <Link key={c.id} to="/pedidos/novo" className="cartao flex flex-col gap-3 transition hover:shadow-md sm:flex-row sm:items-center">
+          <span className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-tinta/[0.06] text-tinta"><CalendarRange size={20} aria-hidden /></span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2 font-semibold text-tinta"><SeloSazonal s={c.sazonalidade} /> {t('Campanha {nome} aberta', { nome: rotuloCampanha(c) })}</span>
+            <span className="mt-0.5 block text-sm text-tinta-2">{t('pedidos até {ate}', { ate: fmtData(c.pedidos_ate) })}{c.embarque_de && c.embarque_ate ? ` · ${t('embarques de {de} a {ate}', { de: fmtData(c.embarque_de), ate: fmtData(c.embarque_ate) })}` : ''}</span>
+          </span>
+          </span>
+          <span className="inline-flex items-center gap-1 pl-[52px] text-sm font-semibold text-tinta sm:pl-0">{t('Ver produtos da campanha')} <ArrowRight size={15} aria-hidden /></span>
+        </Link>
+      ))}
+
       <section className="space-y-3">
-        <h2 className="font-semibold">{t('Em andamento')} ({ativos.length})</h2>
-        {ativos.length === 0 && <div className="cartao text-center text-sm text-tinta-3">{t('Nenhum pedido em andamento.')} <Link to="/pedidos/novo" className="underline">{t('Fazer um pedido')}</Link></div>}
-        <div className="grid gap-3 md:grid-cols-2">{ativos.map((p) => <CartaoPedido key={p.id} p={p} base={base} />)}</div>
+        <h2 className="text-base font-semibold">{t('Em andamento')} <span className="font-normal text-tinta-3">({ativos.length})</span></h2>
+        {ativos.length === 0
+          ? <Vazio icone={Package} titulo={t('Nenhum pedido em andamento.')} acao={<Link to="/pedidos/novo" className="btn-primario"><Plus size={16} aria-hidden /> {t('Fazer um pedido')}</Link>} />
+          : <div className="grid gap-4 md:grid-cols-2">{ativos.map((p) => <CartaoPedido key={p.id} p={p} base={base} />)}</div>}
       </section>
+
       {historico.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">{t('Histórico')}</h2>
-          <div className="grid gap-3 md:grid-cols-2">{historico.map((p) => <CartaoPedido key={p.id} p={p} base={base} />)}</div>
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">{t('Histórico')}</h2>
+          <ul className="cartao divide-y divide-linha p-0">
+            {historico.map((p) => (
+              <li key={p.id}>
+                <Link to={`/pedidos/${p.id}`} className="flex items-center gap-4 px-5 py-3.5 transition hover:bg-tinta/[0.02]">
+                  {p.modal === 'maritimo' ? <Ship size={16} className="shrink-0 text-tinta-3" aria-hidden /> : <PlaneTakeoff size={16} className="shrink-0 text-tinta-3" aria-hidden />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-tinta">{p.numero}{p.po_franca && <span className="font-normal text-tinta-3"> · {p.po_franca}</span>}</span>
+                    <span className="block text-xs text-tinta-3">{t('Embarque')} {fmtData(p.data_embarque)}</span>
+                  </span>
+                  <Selo tom={p.status === 'cancelado' ? 'erro' : 'ok'}>{p.status === 'cancelado' ? t('Cancelado') : t('Embarcado')}</Selo>
+                  <span className="hidden w-28 text-right text-sm font-medium num sm:block">{fmtEur(totalPedido(p, base.itens))}</span>
+                  <ChevronRight size={16} className="text-tinta-3" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </div>
@@ -85,19 +121,23 @@ function CartaoPedido({ p, base }: { p: Pedido; base: Base }) {
   const c = calcularCiclo(ev, p.criado_em, p.data_embarque)
   const etapa = ETAPAS.find((e) => e.chave === c.etapaAtual)
   const precisa = MINHA_VEZ.franca.includes(p.status)
+  const ModalI = p.modal === 'maritimo' ? Ship : PlaneTakeoff
   return (
-    <Link to={`/pedidos/${p.id}`} className={`cartao block space-y-3 transition hover:shadow-md ${precisa ? 'border-marca' : ''}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div><div className="font-mono text-xs text-tinta-3">{p.numero}{p.po_franca ? ` · ${p.po_franca}` : ''}</div><div className="text-lg font-semibold">{c.cancelado ? t('Cancelado') : t(etapa?.rotulo ?? '')}</div></div>
-        <span className="pill bg-tinta text-white">{p.modal === 'maritimo' ? `⚓︎ ${t('Marítimo')}` : `✈︎ ${t('Aéreo')}`}</span>
+    <Link to={`/pedidos/${p.id}`} className={`cartao block space-y-4 transition hover:-translate-y-0.5 hover:shadow-md ${precisa ? 'ring-2 ring-marca' : ''}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-xs text-tinta-3">{p.numero}{p.po_franca ? ` · ${p.po_franca}` : ''}</div>
+          <div className="mt-0.5 text-lg font-semibold text-tinta">{c.cancelado ? t('Cancelado') : t(etapa?.rotulo ?? '')}</div>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-linha-forte px-2.5 py-1 text-xs font-medium text-tinta-2"><ModalI size={13} aria-hidden /> {t(p.modal === 'maritimo' ? 'Marítimo' : 'Aéreo')}</span>
       </div>
       <ProgressoMini pedido={p} eventos={ev} />
-      <div className="flex flex-wrap justify-between gap-2 text-sm">
-        <span><span className="text-tinta-3">{t('Embarque')}</span> {fmtData(p.data_embarque)}</span>
-        <span><span className="text-tinta-3">{t('Chegada')}</span> {fmtData(p.data_chegada_fr)}</span>
-        <span className="font-semibold">{fmtEur(totalPedido(p, base.itens))}</span>
-      </div>
-      {precisa && <div className="text-sm font-semibold text-tinta">{t('Responder ao Supply')} →</div>}
+      <dl className="grid grid-cols-3 gap-3 text-sm">
+        <div><dt className="text-xs text-tinta-3">{t('Embarque')}</dt><dd className="font-medium num">{fmtData(p.data_embarque)}</dd></div>
+        <div><dt className="text-xs text-tinta-3">{t('Chegada')}</dt><dd className="font-medium num">{fmtData(p.data_chegada_fr)}</dd></div>
+        <div className="text-right"><dt className="text-xs text-tinta-3">{t('Total')}</dt><dd className="font-semibold num">{fmtEur(totalPedido(p, base.itens))}</dd></div>
+      </dl>
+      {precisa && <div className="flex items-center justify-between rounded-xl bg-marca-suave px-3 py-2 text-sm font-semibold text-tinta">{t('Responder ao Supply')} <ArrowRight size={16} aria-hidden /></div>}
     </Link>
   )
 }

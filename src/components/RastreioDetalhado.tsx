@@ -1,3 +1,4 @@
+import { AlertTriangle, Check, CircleDot, Clock3, Factory, FileText, PackageCheck, type LucideIcon } from 'lucide-react'
 import type { Atualizacao, Marco } from '../dominio/rastreio'
 import { fmtData, fmtDataHora } from '../lib/formatos'
 import { t } from '../i18n/idioma'
@@ -10,10 +11,10 @@ export function Marcos({ marcos }: { marcos: Marco[] }) {
         const feito = m.estado === 'feito', atual = m.estado === 'atual'
         return (
           <li key={m.chave} className="relative flex gap-3 pb-4 last:pb-0">
-            {i < marcos.length - 1 && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.25rem)] w-0.5 ${feito ? 'bg-ok' : 'bg-linha'}`} aria-hidden />}
-            <span className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${feito ? 'bg-ok text-white' : atual ? 'bg-marca text-tinta ring-4 ring-marca/30' : 'border border-linha bg-cartao text-tinta-3'}`}>{feito ? '✓' : i + 1}</span>
+            {i < marcos.length - 1 && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.25rem)] w-0.5 ${feito ? 'bg-tinta' : 'bg-linha'}`} aria-hidden />}
+            <span className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${feito ? 'bg-tinta text-white' : atual ? 'bg-marca text-tinta ring-4 ring-marca/30' : 'border-2 border-linha-forte bg-cartao text-tinta-3'}`}>{feito ? <Check size={14} strokeWidth={3} aria-hidden /> : i + 1}</span>
             <div className="min-w-0 pt-0.5">
-              <div className={`text-sm font-semibold ${!feito && !atual ? 'text-tinta-3' : ''}`}>{m.rotulo}{atual && <span className="pill ml-2 bg-marca">{t('agora')}</span>}</div>
+              <div className={`text-sm font-semibold ${!feito && !atual ? 'text-tinta-3' : ''}`}>{m.rotulo}{atual && <span className="pill ml-2 bg-marca-suave text-tinta">{t('agora')}</span>}</div>
               {m.data && (feito || atual || m.previsto) && <div className="text-xs text-tinta-3">{m.previsto && !feito ? `${t('previsto para')} ` : ''}{fmtData(m.data.slice(0, 10))}</div>}
               {m.detalhe && (feito || atual) && <div className="mt-0.5 text-xs text-tinta-2">{m.detalhe}</div>}
             </div>
@@ -23,9 +24,9 @@ export function Marcos({ marcos }: { marcos: Marco[] }) {
   )
 }
 
-const ICONE: Record<Atualizacao['tipo'], [string, string]> = {
-  status: ['●', 'bg-tinta text-white'], producao: ['⚙', 'bg-marca text-tinta'], estoque: ['▣', 'bg-ok text-white'],
-  documento: ['▤', 'bg-tinta-2 text-white'], alerta: ['!', 'bg-alerta text-white'], previsao: ['◷', 'border border-dashed border-tinta-3 bg-cartao text-tinta-3'],
+const ICONE: Record<Atualizacao['tipo'], [LucideIcon, string]> = {
+  status: [CircleDot, 'bg-tinta/[0.06] text-tinta'], producao: [Factory, 'bg-marca-suave text-tinta'], estoque: [PackageCheck, 'bg-ok-suave text-ok'],
+  documento: [FileText, 'bg-info-suave text-info'], alerta: [AlertTriangle, 'bg-alerta-suave text-alerta'], previsao: [Clock3, 'border border-dashed border-tinta-3/60 bg-cartao text-tinta-3'],
 }
 
 /** Histórico de atualizações, do mais recente (e previsões) para o mais antigo, como um rastreio de entrega. */
@@ -34,7 +35,7 @@ export function Atualizacoes({ itens, hoje }: { itens: Atualizacao[]; hoje: stri
   const passadas = itens.filter((a) => !(a.tipo === 'previsao' && a.data.slice(0, 10) >= hoje))
   const Item = ({ a }: { a: Atualizacao }) => (
     <li className="flex gap-3 py-2">
-      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] ${ICONE[a.tipo][1]}`} aria-hidden>{ICONE[a.tipo][0]}</span>
+      {(() => { const [I, cor] = ICONE[a.tipo]; return <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${cor}`} aria-hidden><I size={14} /></span> })()}
       <div className="min-w-0">
         <div className={`text-sm ${a.tipo === 'previsao' ? 'text-tinta-2' : 'font-medium'}`}>{a.titulo}</div>
         {a.detalhe && <div className="text-xs text-tinta-2">{a.detalhe}</div>}
@@ -46,8 +47,8 @@ export function Atualizacoes({ itens, hoje }: { itens: Atualizacao[]; hoje: stri
   )
   return (
     <div className="cartao space-y-2">
-      {futuras.length > 0 && <><div className="rotulo">{t('Próximos passos')}</div><ul className="divide-y divide-linha">{[...futuras].reverse().map((a, i) => <Item key={'f' + i} a={a} />)}</ul></>}
-      <div className="rotulo pt-1">{t('Atualizações')}</div>
+      {futuras.length > 0 && <><div className="text-xs font-medium text-tinta-3">{t('Próximos passos')}</div><ul className="divide-y divide-linha">{[...futuras].reverse().map((a, i) => <Item key={'f' + i} a={a} />)}</ul></>}
+      <div className="pt-1 text-xs font-medium text-tinta-3">{t('Atualizações')}</div>
       <ul className="divide-y divide-linha">{passadas.map((a, i) => <Item key={'p' + i} a={a} />)}</ul>
     </div>
   )

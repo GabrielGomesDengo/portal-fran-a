@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Check, Minus, PlaneTakeoff, Plus, Ship, Sparkles } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { carregarParametros, type Parametros } from '../../dados/parametros'
 import { listarProdutos } from '../../dados/produtos'
@@ -142,7 +143,7 @@ export function NovoPedido() {
                 <button key={m} type="button" onClick={() => setModal(m)} aria-pressed={ativo}
                   className={`rounded-xl border-2 p-4 text-left transition ${ativo ? 'border-marca bg-marca/10 shadow-sm' : 'border-linha bg-cartao hover:border-marca/50'}`}>
                   <div className="flex items-center justify-between">
-                    <span className="text-lg font-semibold">{m === 'aereo' ? `✈︎ ${t('Aéreo')}` : `⚓︎ ${t('Marítimo')}`}</span>
+                    <span className="flex items-center gap-2 text-lg font-semibold">{m === 'aereo' ? <PlaneTakeoff size={20} aria-hidden /> : <Ship size={20} aria-hidden />}{m === 'aereo' ? t('Aéreo') : t('Marítimo')}</span>
                     <span className={`grid h-5 w-5 place-items-center rounded-full border-2 ${ativo ? 'border-tinta bg-tinta' : 'border-linha'}`}>{ativo && <span className="h-2 w-2 rounded-full bg-marca" />}</span>
                   </div>
                   <ul className="mt-2 space-y-0.5 text-sm text-tinta-2">
@@ -190,7 +191,7 @@ export function NovoPedido() {
                   <SeloSazonal s={c.sazonalidade} />
                   <span><b>{rotuloCampanha(c)}</b>: {t('pedidos até {ate}', { ate: fmtData(c.pedidos_ate) })} · {janela(c)}.</span>
                   {dataEmbarque && (liberacaoSazonal(c.sazonalidade, [c], hojeL, dataEmbarque)?.liberado
-                    ? <span className="text-ok">✓ {t('esta data inclui os itens de {s}', { s: nomeSazonalidade(c.sazonalidade) })}</span>
+                    ? <span className="inline-flex items-center gap-1 text-ok"><Check size={14} aria-hidden /> {t('esta data inclui os itens de {s}', { s: nomeSazonalidade(c.sazonalidade) })}</span>
                     : <span className="text-alerta">{t('com esta data, os itens de {s} ficam bloqueados', { s: nomeSazonalidade(c.sazonalidade) })}</span>)}
                 </p>
               ))}
@@ -198,7 +199,7 @@ export function NovoPedido() {
           )}
 
           <div className="flex justify-end">
-            <button className="btn-primario px-6 py-3 text-base" disabled={!dataValida} onClick={() => setPasso('catalogo')}>{t('Escolher produtos')} →</button>
+            <button className="btn-primario px-6 py-3 text-base" disabled={!dataValida} onClick={() => setPasso('catalogo')}>{t('Escolher produtos')} <ArrowRight size={16} aria-hidden /></button>
           </div>
         </section>
       )}
@@ -223,25 +224,25 @@ export function NovoPedido() {
                 <Chip ativo={!familia} onClick={() => setFamilia('')}>{t('Todas')} ({catalogo.length})</Chip>
                 {abertas.filter((c, i, a) => a.findIndex((x) => x.sazonalidade === c.sazonalidade) === i && sazonaisNoCatalogo(c.sazonalidade) > 0).map((c) => (
                   <Chip key={c.id} ativo={familia === `saz:${c.sazonalidade}`} onClick={() => setFamilia(familia === `saz:${c.sazonalidade}` ? '' : `saz:${c.sazonalidade}`)}>
-                    ★ {nomeSazonalidade(c.sazonalidade)} ({sazonaisNoCatalogo(c.sazonalidade)})
+                    <Sparkles size={12} className="mr-1 inline" aria-hidden />{nomeSazonalidade(c.sazonalidade)} ({sazonaisNoCatalogo(c.sazonalidade)})
                   </Chip>
                 ))}
                 {familias.map(([f, n]) => <Chip key={f} ativo={familia === f} onClick={() => setFamilia(familia === f ? '' : f)}>{f.toLowerCase()} ({n})</Chip>)}
               </div>
-              <div className="mt-2 hidden grid-cols-[1fr_90px_200px_110px] gap-3 px-3 text-xs font-semibold uppercase tracking-wide text-tinta-3 md:grid">
+              <div className="mt-2 hidden grid-cols-[1fr_90px_200px_110px] gap-3 px-3 text-xs font-medium text-tinta-3 md:grid">
                 <span>{t('Produto')}</span><span className="text-right">{t('Preço un.')}</span><span className="text-center">{t('Quantidade')}</span><span className="text-right">{t('Total')}</span>
               </div>
             </div>
 
             {abertas.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-marca/10 px-3 py-2 text-sm">
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-tinta/[0.04] px-3 py-2 text-sm">
                 {abertas.map((c) => <span key={c.id} className="flex items-center gap-1.5"><SeloSazonal s={c.sazonalidade} /> <b>{rotuloCampanha(c)}</b> · {t('pedidos até {ate}', { ate: fmtData(c.pedidos_ate) })} · {janela(c)}</span>)}
               </div>
             )}
             <ul className="mt-2 space-y-1.5">
               {visiveis.length === 0 && <li className="cartao text-center text-sm text-tinta-3">{t('Nenhum produto encontrado com esses filtros.')}</li>}
               {visiveis.map((p) => { const cx = carrinho[p.sku] ?? 0; const no = cx > 0; const l = liberacao(p); const bloq = !!l && !l.liberado; return (
-                <li key={p.sku} className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 transition md:grid-cols-[1fr_90px_200px_110px] ${bloq ? 'border-linha bg-fundo opacity-75' : no ? 'border-marca bg-marca/10' : 'border-linha bg-cartao'}`}>
+                <li key={p.sku} className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 transition md:grid-cols-[1fr_90px_200px_110px] ${bloq ? 'border-linha bg-fundo opacity-75' : no ? 'border-marca bg-marca-suave/70' : 'border-linha bg-cartao hover:border-linha-forte'}`}>
                   <div className="min-w-0">
                     <div className="font-medium leading-tight">{p.sazonalidade && <SeloSazonal s={p.sazonalidade} className="mr-1.5 align-middle" />}{nomeProduto(p)}</div>
                     {bloq && l && !l.liberado && l.motivo === 'fora_embarque' && <div className="mt-0.5 text-xs text-alerta">{t('Só para {janela}. Altere a data de embarque para pedir.', { janela: janela(l.campanhas[0]) })}</div>}
@@ -267,7 +268,7 @@ export function NovoPedido() {
                   </ul>
                 )}
                 <div className="flex items-baseline justify-between border-t border-linha pt-2"><span className="text-sm">{t('Total estimado')}</span><span className="text-xl font-semibold tabular-nums">{fmtEur(total)}</span></div>
-                <button className="btn-primario w-full py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} →</button>
+                <button className="btn-primario w-full py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} <ArrowRight size={16} aria-hidden /></button>
               </div>
             </div>
           </aside>
@@ -275,7 +276,7 @@ export function NovoPedido() {
           {/* Barra inferior no celular/tablet */}
           <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-linha bg-cartao px-4 py-3 shadow-lg lg:hidden">
             <div><div className="text-xs text-tinta-3">{tp(itens.length, '{n} item', '{n} itens')} · {fmtNum(totalCaixas)} {t('cx')}</div><div className="text-lg font-semibold tabular-nums">{fmtEur(total)}</div></div>
-            <button className="btn-primario px-5 py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} →</button>
+            <button className="btn-primario px-5 py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} <ArrowRight size={16} aria-hidden /></button>
           </div>
         </div>
       )}
@@ -284,7 +285,7 @@ export function NovoPedido() {
         <section className="mx-auto max-w-4xl space-y-4 surgir">
           <header className="flex flex-wrap items-end justify-between gap-3">
             <div><h1 className="text-2xl font-semibold">{t('Revise o seu pedido')}</h1><p className="text-sm text-tinta-2">{t('Ajuste quantidades, remova itens ou volte ao catálogo para incluir mais produtos.')}</p></div>
-            <button className="btn-secundario" onClick={() => setPasso('catalogo')}>+ {t('Adicionar mais produtos')}</button>
+            <button className="btn-secundario" onClick={() => setPasso('catalogo')}><Plus size={16} aria-hidden /> {t('Adicionar mais produtos')}</button>
           </header>
           <ResumoEnvio regrasRotulo={regras.rotulo} embarque={dataEmbarque} chegada={chegada} foraPrazo={foraPrazo} onEditar={() => setPasso('envio')} horizontal />
           <div className="cartao overflow-x-auto p-0">
@@ -310,7 +311,7 @@ export function NovoPedido() {
           {bloqueados.length > 0 && <p className="rounded-md bg-erro/10 p-3 text-sm text-erro">{tp(bloqueados.length, '{n} item sazonal está fora da janela da campanha para esta data de embarque.', '{n} itens sazonais estão fora da janela da campanha para esta data de embarque.')}</p>}
           {erro ? <Erro erro={erro} /> : null}
           <div className="flex flex-wrap justify-between gap-2">
-            <button className="btn-secundario" onClick={() => setPasso('catalogo')}>← {t('Voltar ao catálogo')}</button>
+            <button className="btn-secundario" onClick={() => setPasso('catalogo')}><ArrowLeft size={16} aria-hidden /> {t('Voltar ao catálogo')}</button>
             <button className="btn-primario px-6 py-3 text-base" disabled={enviando || itens.length === 0 || bloqueados.length > 0} onClick={enviar}>{enviando ? t('Enviando…') : foraPrazo ? t('Enviar para aprovação') : t('Enviar pedido')}</button>
           </div>
         </section>
@@ -323,14 +324,15 @@ function Etapas({ passo, irPara, podeAvancar, temItens }: { passo: Passo; irPara
   const lista: { p: Passo; r: string; ok: boolean }[] = [{ p: 'envio', r: t('Envio e data'), ok: true }, { p: 'catalogo', r: t('Produtos'), ok: podeAvancar }, { p: 'revisao', r: t('Revisão e envio'), ok: podeAvancar && temItens }]
   const idx = lista.findIndex((x) => x.p === passo)
   return (
-    <nav aria-label={t('Etapas do pedido')}><ol className="flex flex-wrap items-center gap-2 text-sm">
+    <nav aria-label={t('Etapas do pedido')}><ol className="flex items-center gap-2 text-sm">
       {lista.map((x, i) => (
-        <li key={x.p} className="flex items-center gap-2">
+        <li key={x.p} className={`flex items-center gap-2 ${i < lista.length - 1 ? 'flex-1' : ''}`}>
           <button disabled={!x.ok} onClick={() => irPara(x.p)} aria-current={passo === x.p ? 'step' : undefined}
-            className={`flex items-center gap-2 rounded-full px-3 py-1 ${passo === x.p ? 'bg-tinta text-white' : i < idx ? 'bg-ok/15 text-ok' : 'bg-linha/60 text-tinta-3'} disabled:cursor-not-allowed`}>
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-white/20 text-xs font-semibold">{i < idx ? '✓' : i + 1}</span>{x.r}
+            className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 transition disabled:cursor-not-allowed ${passo === x.p ? 'bg-tinta text-white' : i < idx ? 'text-tinta hover:bg-tinta/5' : 'text-tinta-3'}`}>
+            <span className={`grid h-6 w-6 place-items-center rounded-full text-xs font-semibold ${passo === x.p ? 'bg-marca text-tinta' : i < idx ? 'bg-tinta text-white' : 'border-2 border-linha-forte'}`}>{i < idx ? <Check size={13} strokeWidth={3} aria-hidden /> : i + 1}</span>
+            <span className={passo === x.p ? 'font-semibold' : 'hidden sm:inline'}>{x.r}</span>
           </button>
-          {i < lista.length - 1 && <span className="text-tinta-3">›</span>}
+          {i < lista.length - 1 && <span className={`h-0.5 min-w-4 flex-1 rounded ${i < idx ? 'bg-tinta' : 'bg-linha-forte'}`} aria-hidden />}
         </li>))}
     </ol></nav>
   )
@@ -339,11 +341,11 @@ function Etapas({ passo, irPara, podeAvancar, temItens }: { passo: Passo; irPara
 function Stepper({ caixas, unidades, um, onChange, rotulo, bloqueado }: { caixas: number; unidades: number; um: string; onChange: (v: number) => void; rotulo: string; bloqueado?: boolean }) {
   return (
     <div className="flex items-center justify-start gap-2 md:justify-center">
-      <div className="flex items-center rounded-md border border-linha bg-cartao">
-        <button type="button" className="h-9 w-9 text-lg disabled:opacity-30" disabled={caixas <= 0} onClick={() => onChange(caixas - 1)} aria-label={`${t('Remover uma caixa de')} ${rotulo}`}>−</button>
+      <div className="flex items-center rounded-lg border border-linha-forte bg-cartao">
+        <button type="button" className="grid h-9 w-9 place-items-center rounded-l-lg text-tinta hover:bg-tinta/5 disabled:opacity-30" disabled={caixas <= 0} onClick={() => onChange(caixas - 1)} aria-label={`${t('Remover uma caixa de')} ${rotulo}`}><Minus size={16} aria-hidden /></button>
         <input type="number" inputMode="numeric" min={0} className="h-9 w-14 rounded-none border-0 border-x border-linha p-0 text-center tabular-nums focus:ring-0" value={caixas || ''} placeholder="0"
           onChange={(e) => onChange(Number(e.target.value))} aria-label={`${t('Caixas de')} ${rotulo}`} disabled={bloqueado && caixas === 0} />
-        <button type="button" className="h-9 w-9 text-lg disabled:opacity-30" disabled={bloqueado} onClick={() => onChange(caixas + 1)} aria-label={`${t('Adicionar uma caixa de')} ${rotulo}`}>+</button>
+        <button type="button" className="grid h-9 w-9 place-items-center rounded-r-lg text-tinta hover:bg-tinta/5 disabled:opacity-30" disabled={bloqueado} onClick={() => onChange(caixas + 1)} aria-label={`${t('Adicionar uma caixa de')} ${rotulo}`}><Plus size={16} aria-hidden /></button>
       </div>
       <span className="w-20 text-xs leading-tight text-tinta-3">{caixas > 0 ? <>{t('cx')}<br />= {fmtNum(unidades)} {um}</> : t('caixas')}</span>
     </div>
