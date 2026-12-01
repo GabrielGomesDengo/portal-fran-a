@@ -149,4 +149,5 @@ export const FR: Record<string, string> = {
   'Só caixas inteiras': 'Cartons entiers uniquement',
   'Total em unidades': 'Total en unités', 'Caixas': 'Cartons',
   'Portal criado por {nome}': 'Portail créé par {nome}',
+  'Monte o próximo pedido em caixas fechadas e acompanhe cada etapa por aqui.': 'Préparez votre prochaine commande en cartons complets et suivez chaque étape ici.',
 }

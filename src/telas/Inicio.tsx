@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, CalendarClock, CalendarRange, CheckCircle2, ChevronRight, Clock3, Inbox, Layers, MessageSquareReply, Package, PlaneTakeoff, Plus, Ship } from 'lucide-react'
+import { ArrowRight, CalendarClock, CalendarRange, CheckCircle2, ChevronRight, Clock3, Inbox, Layers, MessageSquareReply, PlaneTakeoff, Plus, Ship } from 'lucide-react'
 import { CabecalhoPagina, Kpi, Selo, Vazio } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { listarPedidos, listarTodosEventos, listarTodosItens } from '../dados/pedidos'
@@ -15,7 +15,7 @@ import { t } from '../i18n/idioma'
 import { listarCampanhas } from '../dados/campanhas'
 import { campanhasAbertas, type Campanha } from '../dominio/campanhas'
 import { SeloSazonal, rotuloCampanha } from '../components/Sazonal'
-import { ImagemMarca } from '../components/Marca'
+import { FOTOS_FAIXA, ImagemMarca, useFotoDaVez } from '../components/Marca'
 import { hoje, hoje as hojeL } from '../lib/formatos'
 
 /** Quais status pedem ação de cada perfil. */
@@ -52,13 +52,14 @@ function InicioFranca({ base, nome }: { base: Base; nome: string }) {
   const historico = base.pedidos.filter((p) => ['concluido', 'cancelado'].includes(p.status)).sort((a, b) => b.data_embarque.localeCompare(a.data_embarque))
   const acao = ativos.filter((p) => MINHA_VEZ.franca.includes(p.status))
   const abertas = campanhasAbertas(base.campanhas, hoje())
+  const faixa = useFotoDaVez(FOTOS_FAIXA)
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       {/* Faixa da marca: foto oficial (public/marca/banner.jpg) à direita, amarelo Dengo como base */}
       <section className="relative overflow-hidden rounded-3xl bg-marca px-6 py-8 sm:px-10 sm:py-10">
         <span className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/25" aria-hidden />
         <span className="pointer-events-none absolute -bottom-24 right-32 h-56 w-56 rounded-full bg-white/15" aria-hidden />
-        <ImagemMarca arquivo="banner.jpg" className="absolute inset-y-0 right-0 hidden h-full w-3/5 object-cover sm:block">
+        <ImagemMarca arquivo={faixa.arquivo} posicao={faixa.posicao} className="absolute inset-y-0 right-0 hidden h-full w-3/5 object-cover sm:block">
           <span className="absolute inset-y-0 right-0 hidden w-3/5 bg-gradient-to-r from-marca from-0% via-marca/0 via-35% to-transparent sm:block" aria-hidden />
         </ImagemMarca>
         <div className="relative max-w-lg">
@@ -97,7 +98,16 @@ function InicioFranca({ base, nome }: { base: Base; nome: string }) {
       <section className="space-y-3">
         <h2 className="text-base font-semibold">{t('Em andamento')} <span className="font-normal text-tinta-3">({ativos.length})</span></h2>
         {ativos.length === 0
-          ? <Vazio icone={Package} titulo={t('Nenhum pedido em andamento.')} acao={<Link to="/pedidos/novo" className="btn-primario"><Plus size={16} aria-hidden /> {t('Fazer um pedido')}</Link>} />
+          ? (
+            <div className="cartao flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+              <ImagemMarca arquivo="pedido-enviado.jpg" className="h-32 w-48 shrink-0 rounded-xl object-cover" />
+              <div className="flex-1">
+                <p className="font-semibold text-tinta">{t('Nenhum pedido em andamento.')}</p>
+                <p className="mt-1 text-sm text-tinta-2">{t('Monte o próximo pedido em caixas fechadas e acompanhe cada etapa por aqui.')}</p>
+              </div>
+              <Link to="/pedidos/novo" className="btn-primario"><Plus size={16} aria-hidden /> {t('Fazer um pedido')}</Link>
+            </div>
+          )
           : <div className="grid gap-4 md:grid-cols-2">{ativos.map((p) => <CartaoPedido key={p.id} p={p} base={base} />)}</div>}
       </section>
 

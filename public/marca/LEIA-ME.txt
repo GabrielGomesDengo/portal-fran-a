@@ -1,6 +1,8 @@
-Imagens oficiais da Dengo usadas no portal (arquivo -> onde aparece):
+Imagens oficiais da Dengo usadas no portal (revezam a cada visita):
 
-  login.jpg   painel amarelo da tela de login (computador). Horizontal ou quadrada, >= 1600 px, fundo sem texto.
-  banner.jpg  faixa no topo do início da França. Bem horizontal (ex.: 2400 x 600), assunto à direita.
+  login-1..3.jpg      painel da tela de login (computador): quebra-quebras, caixa sortida, caixa amarela.
+  banner-1..3.jpg     faixa do início da França: quebra-quebras, caixa sortida, caixa amarela.
+  pedido-enviado.jpg  confirmação "Pedido enviado!" e início sem pedidos (França): caixa amarela.
 
-Enquanto o arquivo não existir, o portal mostra o visual padrão (amarelo Dengo).
+Para incluir outra foto, salve como login-4.jpg / banner-4.jpg e acrescente em src/components/Marca.tsx.
+Se um arquivo faltar, o portal mostra o visual padrão (amarelo Dengo).

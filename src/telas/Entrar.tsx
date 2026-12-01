@@ -3,7 +3,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { Erro } from '../components/Carregando'
 import { Logo } from '../components/Logo'
-import { Credito } from '../components/Marca'
+import { Credito, FOTOS_LOGIN, useFotoDaVez } from '../components/Marca'
 import { t } from '../i18n/idioma'
 import { SeletorIdioma } from '../i18n/contexto'
 
@@ -14,6 +14,7 @@ export function Entrar() {
   const [erro, setErro] = useState<unknown>(null); const [aviso, setAviso] = useState(''); const [ocupado, setOcupado] = useState(false)
   const [verSenha, setVerSenha] = useState(false)
   const [foto, setFoto] = useState(true)
+  const fotoLogin = useFotoDaVez(FOTOS_LOGIN)
 
   async function enviar(e: FormEvent) {
     e.preventDefault(); setErro(null); setAviso(''); setOcupado(true)
@@ -32,7 +33,7 @@ export function Entrar() {
       <aside className={`relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-12 ${foto ? 'bg-tinta' : 'bg-marca'}`}>
         {/* Foto oficial da Dengo (public/marca/login.jpg). Sem ela, o painel fica amarelo. */}
         {foto && <>
-          <img src="/marca/login.jpg" alt="" onError={() => setFoto(false)} className="absolute inset-0 h-full w-full object-cover" decoding="async" />
+          <img src={`/marca/${fotoLogin.arquivo}`} alt="" onError={() => setFoto(false)} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: fotoLogin.posicao }} decoding="async" />
           <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/10" aria-hidden />
         </>}
         {!foto && <>

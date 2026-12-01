@@ -1,5 +1,6 @@
 import { CalendarClock, Clock3, Download, MapPin, PartyPopper, PlaneTakeoff, Receipt, Ship, type LucideIcon } from 'lucide-react'
 import { Aviso, Barra, CabecalhoPagina, Selo } from '../../components/ui'
+import { ImagemMarca } from '../../components/Marca'
 import { Marcos, Atualizacoes } from '../../components/RastreioDetalhado'
 import { CartoesAtendimento, ROTULO_FONTE, TabelaAtendimento } from '../../components/Atendimento'
 import { linhasAtendimento, resumirAtendimento } from '../../dominio/atendimento'
@@ -45,7 +46,18 @@ export function RastreioPedido({ dados, novo, userId, regras, recarregar }: { da
   const ultima = rastreio.atualizacoes.find((a) => a.tipo !== 'previsao')
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      {novo && <Aviso tom="ok" icone={PartyPopper} titulo={t('Pedido enviado!')}>{t('O time de Supply da Dengo Brasil vai analisar e você acompanha cada etapa por aqui.')}</Aviso>}
+      {novo && (
+        <section className="surgir flex flex-col overflow-hidden rounded-2xl border border-ok/30 bg-ok-suave sm:flex-row">
+          <ImagemMarca arquivo="pedido-enviado.jpg" className="h-40 w-full object-cover sm:h-auto sm:w-56" />
+          <div className="flex flex-1 items-start gap-3 p-5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-ok text-white"><PartyPopper size={20} aria-hidden /></span>
+            <div>
+              <p className="text-lg font-semibold text-tinta">{t('Pedido enviado!')}</p>
+              <p className="mt-0.5 text-sm text-tinta-2">{t('O time de Supply da Dengo Brasil vai analisar e você acompanha cada etapa por aqui.')}</p>
+            </div>
+          </div>
+        </section>
+      )}
 
       <CabecalhoPagina
         voltar={{ para: '/', rotulo: t('Meus pedidos') }}
