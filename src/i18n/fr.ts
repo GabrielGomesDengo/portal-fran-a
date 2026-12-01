@@ -123,4 +123,6 @@ export const FR: Record<string, string> = {
   'Fora da campanha para esta data de embarque: remova o item ou altere o envio.': "Hors campagne pour cette date d'expédition : retirez le produit ou modifiez l'envoi.",
   '{n} item sazonal está fora da janela da campanha para esta data de embarque.': "{n} produit saisonnier est hors de la période de la campagne pour cette date d'expédition.",
   '{n} itens sazonais estão fora da janela da campanha para esta data de embarque.': "{n} produits saisonniers sont hors de la période de la campagne pour cette date d'expédition.",
+  // Navegação
+  'Cadastros': 'Référentiels', 'Novo': 'Nouvelle',
 }

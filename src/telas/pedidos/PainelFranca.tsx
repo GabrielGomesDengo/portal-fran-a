@@ -21,7 +21,7 @@ export function PainelFranca({ pedido, itens, produtos, alteracoes, motivoRecusa
     try { await mudarStatus(pedido, para, userId, para === 'cancelado' ? 'Recusado pela França' : 'Alterações aceitas pela França'); aoConcluir() } catch (e) { setErro(e) } finally { setOcupado(false) }
   }
   if (pedido.status === 'recusado_supply') return (
-    <section className="cartao space-y-3 border-erro">
+    <section className="cartao space-y-4 border-erro/40">
       <h2 className="font-semibold text-erro">{t('Pedido recusado pelo Supply')}</h2>
       <p className="text-sm"><b>{t('Motivo')}:</b> {motivoRecusa ?? '—'}</p>
       {erro ? <Erro erro={erro} /> : null}
@@ -33,7 +33,7 @@ export function PainelFranca({ pedido, itens, produtos, alteracoes, motivoRecusa
   )
   const diffs = itens.filter((i) => i.qtd_aprovada !== null && i.qtd_aprovada !== i.qtd_solicitada)
   return (
-    <section className="cartao space-y-3 border-marca">
+    <section className="cartao space-y-4">
       <h2 className="font-semibold">{t('O Supply ajustou o pedido. Você aceita as alterações?')}</h2>
       {alteracoes.length > 0 && (
         <table className="grade">

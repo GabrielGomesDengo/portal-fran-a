@@ -68,14 +68,14 @@ export function PainelPCP({ pedido, itens, produtos, plano, contract, leadEstoqu
   const semanas = useMemo(() => Array.from(new Set(lotes.map((l) => l.semana_producao).filter((s): s is number => s !== null))).sort((a, b) => a - b), [lotes])
 
   return (
-    <section className="cartao space-y-4 border-marca">
+    <section className="cartao space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Plano de produção (PCP)</h2>
-        <p className="text-sm text-tinta-2">Embarque {fmtData(pedido.data_embarque)} · chegada FR {fmtData(pedido.data_chegada_fr)} · <b>produzir até {fmtData(maxima)}</b> (estoque D+{leadEstoque}, {antecedenciaEstoque} dias antes do embarque)</p>
+        <h2 className="text-base font-semibold">Plano de produção</h2>
+        <p className="text-sm text-tinta-3">Embarque {fmtData(pedido.data_embarque)} · chegada FR {fmtData(pedido.data_chegada_fr)} · <b>produzir até {fmtData(maxima)}</b> (estoque D+{leadEstoque}, {antecedenciaEstoque} dias antes do embarque)</p>
       </div>
       <div className="overflow-x-auto">
         <table className="grade">
-          <thead><tr><th>SKU</th><th>Produto</th><th>Qtd aprovada</th><th>Produzir entre</th><th>Atender?</th><th>Qtd planejada</th><th>Data produção</th><th>Sem.</th><th>Validade</th><th>Contract date</th><th>Observação PCP</th><th></th></tr></thead>
+          <thead><tr><th>SKU</th><th>Produto</th><th className="num">Qtd aprovada</th><th>Produzir entre</th><th>Atender?</th><th className="num">Qtd planejada</th><th>Data produção</th><th className="num">Sem.</th><th>Validade</th><th>Contract date</th><th>Observação PCP</th><th></th></tr></thead>
           <tbody>
             {lotes.map((l, idx) => {
               const p = prod(l.sku); const minima = minimaDe(l.sku); const tot = porSku.get(l.sku)
@@ -85,16 +85,16 @@ export function PainelPCP({ pedido, itens, produtos, plano, contract, leadEstoqu
               return (
                 <tr key={`${l.sku}-${l.lote_seq}`} className={!primeiro ? 'bg-fundo/60' : ''}>
                   <td className="font-mono">{primeiro ? l.sku : ''}{l.lote_seq > 1 && <span className="text-xs text-tinta-3"> lote {l.lote_seq}</span>}</td>
-                  <td>{primeiro && <>{p?.descricao_br}<div className="text-xs text-tinta-3">shelf {p?.shelf_life_dias ?? '—'} d</div></>}</td>
-                  <td>{primeiro && tot && <>{fmtNum(tot.aprovado)}{tot.planejado !== tot.aprovado && <div className={`text-xs ${tot.planejado < tot.aprovado ? 'text-erro' : 'text-alerta'}`}>planejado {fmtNum(tot.planejado)}</div>}</>}</td>
+                  <td className="min-w-60">{primeiro && <><span className="font-medium text-tinta">{p?.descricao_br}</span><div className="text-xs text-tinta-3">shelf life {p?.shelf_life_dias ?? '—'} d</div></>}</td>
+                  <td className="num">{primeiro && tot && <>{fmtNum(tot.aprovado)}{tot.planejado !== tot.aprovado && <div className={`text-xs ${tot.planejado < tot.aprovado ? 'text-erro' : 'text-alerta'}`}>planejado {fmtNum(tot.planejado)}</div>}</>}</td>
                   <td className="text-xs">{minima ? <>{fmtData(minima)}<br />até {fmtData(maxima)}</> : <span className="text-erro">sem regra</span>}</td>
                   <td>{editavel ? (
                     <select className="!py-1" value={l.atendimento ?? ''} onChange={(e) => set(idx, { atendimento: (e.target.value || null) as Atendimento | null })}>
                       <option value="">—</option><option value="sim">SIM</option><option value="avaliar">AVALIAR</option><option value="nao">NÃO</option>
                     </select>) : l.atendimento && <span className={`pill ${COR_AT[l.atendimento]}`}>{ROTULO_AT[l.atendimento]}</span>}</td>
-                  <td>{editavel ? <input type="number" className="w-24 !py-1" min={0} value={l.qtd_planejada ?? ''} onChange={(e) => set(idx, { qtd_planejada: e.target.value === '' ? null : Number(e.target.value) })} /> : fmtNum(l.qtd_planejada)}</td>
+                  <td className="num">{editavel ? <input type="number" className="w-24 !py-1 text-right" min={0} value={l.qtd_planejada ?? ''} onChange={(e) => set(idx, { qtd_planejada: e.target.value === '' ? null : Number(e.target.value) })} /> : fmtNum(l.qtd_planejada)}</td>
                   <td>{editavel ? <input type="date" className="!py-1" value={l.data_producao ?? ''} onChange={(e) => set(idx, { data_producao: e.target.value || null })} /> : fmtData(l.data_producao)}</td>
-                  <td>{l.semana_producao ?? '—'}</td>
+                  <td className="num">{l.semana_producao ?? '—'}</td>
                   <td>{validade ? fmtData(validade) : '—'}</td>
                   <td>{sit === 'ok' && <span className="pill bg-ok/15 text-ok">atende</span>}
                       {sit === 'antes_minima' && <span className="pill bg-erro/15 text-erro">não atende: produzir após {fmtData(minima)}</span>}
@@ -120,7 +120,7 @@ export function PainelPCP({ pedido, itens, produtos, plano, contract, leadEstoqu
         </details>
       )}
 
-      <div className="rounded-md bg-fundo p-3 text-sm whitespace-pre-line">{resumo}</div>
+      <details className="rounded-xl border border-linha bg-fundo/60 px-4 py-3 text-sm"><summary className="cursor-pointer font-medium text-tinta">Resumo para a reunião no Teams</summary><div className="mt-3 whitespace-pre-line text-tinta-2">{resumo}</div></details>
       {erro ? <Erro erro={erro} /> : null}
       {editavel && (
         <div className="flex flex-wrap items-center gap-2">

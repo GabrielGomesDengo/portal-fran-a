@@ -8,6 +8,7 @@ import { somarDias } from '../../dominio/calendario'
 import { fmtData, fmtNum, hoje } from '../../lib/formatos'
 import { Erro } from '../../components/Carregando'
 import { ImportarEstoqueSap } from './ImportarEstoqueSap'
+import { Barra } from '../../components/ui'
 import type { Pedido, PedidoItem, Produto } from '../../tipos/dominio'
 
 export function PainelRecebimento({ pedido, itens, produtos, plano, recebimentos, contract, leadEstoque, antecedenciaEstoque, userId, editavel, aoConcluir, depositoFranca = '' }: {
@@ -78,13 +79,13 @@ export function PainelRecebimento({ pedido, itens, produtos, plano, recebimentos
   const naoConfirmadas = linhas.filter((l) => l.qtd_recebida > 0 && !l.confirmado).length
 
   return (
-    <section className="cartao space-y-4 border-marca">
+    <section className="cartao space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Recebimento (Operações)</h2>
+        <h2 className="text-base font-semibold">Recebimento</h2>
         <p className="text-sm text-tinta-2">Itens precisam estar no estoque até <b>{fmtData(limiteEstoque)}</b> (produção até {fmtData(maxima)})</p>
       </div>
       <div className="flex flex-wrap items-start gap-3">
-        <p className="flex-1 text-xs text-tinta-3">Confira cada lote que desceu da produção: <b>lote, data de fabricação e quantidade</b> vêm do plano do PCP, mas precisam ser confirmados ou corrigidos pela Operação. Produção não registrada no plano entra com "+ lote extra". Com a produção já transferida no SAP, use <b>Importar do SAP</b> e suba o relatório de estoque do depósito da França para preencher tudo de uma vez.</p>
+        <p className="flex-1 text-sm text-tinta-2">Confirme <b>lote, fabricação e quantidade</b> de cada lote. Se a produção já está no depósito da França no SAP, use <b>Importar do SAP</b> e preencha tudo de uma vez.</p>
         {editavel && !importando && <button className="btn-primario !py-1.5" onClick={() => setImportando(true)}>Importar do SAP</button>}
       </div>
       {editavel && importando && (
@@ -94,28 +95,32 @@ export function PainelRecebimento({ pedido, itens, produtos, plano, recebimentos
       )}
       {origemSap && <p className="rounded-md bg-ok/10 p-3 text-sm text-ok">Lotes preenchidos a partir do estoque SAP ({origemSap}). Revise a tabela e salve ou conclua o recebimento.</p>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[['OTIF volume', otif.volume], ['OTIF SKU', otif.sku], ['OTIF shelf life', otif.shelfLife], ['On-time (no estoque até o limite)', otif.onTime]].map(([r, v]) => (
-          <div key={r as string} className="rounded-lg bg-fundo p-3"><div className="rotulo">{r as string}</div><div className={`text-2xl font-semibold ${cor(v as number | null)}`}>{pct(v as number | null)}</div></div>
+        {[['OTIF volume', otif.volume], ['OTIF SKU', otif.sku], ['OTIF shelf life', otif.shelfLife], ['No estoque a tempo', otif.onTime]].map(([r, v]) => (
+          <div key={r as string} className="rounded-xl border border-linha p-3">
+            <div className="text-xs font-medium text-tinta-3">{r as string}</div>
+            <div className="mt-1 text-xl font-semibold text-tinta num">{pct(v as number | null)}</div>
+            <Barra className="mt-2" valor={nadaRecebido || v === null ? 0 : (v as number)} tom={cor(v as number | null) === 'text-ok' ? 'ok' : cor(v as number | null) === 'text-alerta' ? 'atencao' : 'erro'} />
+          </div>
         ))}
       </div>
       <label className="text-xs text-tinta-3">Base de comparação: <select className="!py-0.5 text-xs" value={base} onChange={(e) => setBase(e.target.value as 'plano' | 'pedido')}><option value="plano">plano do PCP</option><option value="pedido">pedido aprovado</option></select></label>
       <div className="overflow-x-auto">
         <table className="grade">
-          <thead><tr><th>SKU</th><th>Produto</th><th>Planejado</th><th>Lote</th><th>Fabricação</th><th>Validade</th><th>Contract date</th><th>Qtd recebida</th><th>Data receb.</th><th>Confirmado</th><th></th></tr></thead>
+          <thead><tr><th>SKU</th><th>Produto</th><th className="num">Planejado</th><th>Lote</th><th>Fabricação</th><th>Validade</th><th>Contract date</th><th className="num">Qtd recebida</th><th>Data receb.</th><th>Confirmado</th><th></th></tr></thead>
           <tbody>
             {linhas.map((l, idx) => {
               const p = prod(l.sku); const av = l.validade && p?.shelf_life_dias ? avaliarValidade(l.validade, p.shelf_life_dias, pedido.data_chegada_fr, contract) : null
               const dif = (l.qtd_planejada ?? 0) !== l.qtd_recebida && l.qtd_recebida > 0
               return (
-                <tr key={idx} className={l.confirmado ? '' : 'bg-marca/5'}>
+                <tr key={idx}>
                   <td className="font-mono">{l.sku}{!l.plano_id && <span className="pill ml-1 bg-alerta/15 text-alerta">extra</span>}</td>
                   <td>{p?.descricao_br}</td>
-                  <td>{fmtNum(l.qtd_planejada)}</td>
+                  <td className="num">{fmtNum(l.qtd_planejada)}</td>
                   <td>{editavel ? <input className="w-24 !py-1" value={l.lote ?? ''} onChange={(e) => set(idx, { lote: e.target.value || null })} placeholder="lote" /> : l.lote}</td>
                   <td>{editavel ? <input type="date" className="!py-1" value={l.data_fabricacao ?? ''} onChange={(e) => set(idx, { data_fabricacao: e.target.value || null })} /> : fmtData(l.data_fabricacao)}</td>
                   <td>{fmtData(l.validade)}</td>
                   <td>{av ? <span className={`pill ${av.atende ? 'bg-ok/15 text-ok' : 'bg-erro/15 text-erro'}`}>{av.atende ? 'atende' : `não atende (${Math.round(av.conformidade * 100)}%)`}</span> : '—'}</td>
-                  <td>{editavel ? <input type="number" className={`w-24 !py-1 ${dif ? 'border-alerta' : ''}`} min={0} value={l.qtd_recebida} onChange={(e) => set(idx, { qtd_recebida: Number(e.target.value) })} /> : fmtNum(l.qtd_recebida)}{dif && <div className="text-xs text-alerta">≠ plano</div>}</td>
+                  <td className="num">{editavel ? <input type="number" className={`w-24 !py-1 text-right ${dif ? 'border-alerta' : ''}`} min={0} value={l.qtd_recebida} onChange={(e) => set(idx, { qtd_recebida: Number(e.target.value) })} /> : fmtNum(l.qtd_recebida)}{dif && <div className="text-xs text-alerta">≠ plano</div>}</td>
                   <td>{editavel ? <input type="date" className="!py-1" value={l.data_recebimento} onChange={(e) => set(idx, { data_recebimento: e.target.value })} /> : fmtData(l.data_recebimento)}</td>
                   <td className="text-center">{editavel ? <input type="checkbox" checked={l.confirmado} disabled={!l.lote || !l.data_fabricacao} title={!l.lote || !l.data_fabricacao ? 'Preencha lote e fabricação' : ''} onChange={(e) => set(idx, { confirmado: e.target.checked })} /> : (l.confirmado ? '✓' : '')}</td>
                   <td>{editavel && !l.plano_id && <button className="text-xs text-erro underline" onClick={() => remover(idx)}>remover</button>}</td>
@@ -128,7 +133,7 @@ export function PainelRecebimento({ pedido, itens, produtos, plano, recebimentos
       {editavel && (
         <div className="flex flex-wrap items-end gap-2">
           <label><span className="rotulo">+ lote extra (produção fora do plano)</span>
-            <select className="mt-1 !py-1" value="" onChange={(e) => e.target.value && adicionar(e.target.value)}>
+            <select className="mt-1 w-full max-w-sm !py-1" value="" onChange={(e) => e.target.value && adicionar(e.target.value)}>
               <option value="">— produto —</option>{itens.map((i) => <option key={i.sku} value={i.sku}>{i.sku} · {prod(i.sku)?.descricao_br}</option>)}
             </select></label>
           <div className="ml-auto flex flex-wrap items-center gap-2">

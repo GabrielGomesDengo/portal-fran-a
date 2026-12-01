@@ -1,32 +1,64 @@
 @import "tailwindcss";
 
+/* =============================================================
+   Sistema visual do portal
+   - marca (amarelo Dengo): só identidade, botão principal e seleção
+   - ok / atencao / erro / info: estados, sempre com fundo claro + texto escuro
+   - tinta: texto em 3 níveis; linha: bordas
+   ============================================================= */
 @theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
   --color-marca: #ffd200;
-  --color-marca-esc: #e6bd00;
-  --color-tinta: #1a1a1a;
-  --color-tinta-2: #4b4b4b;
-  --color-tinta-3: #7a7a7a;
-  --color-fundo: #faf8f3;
+  --color-marca-esc: #f0c400;
+  --color-marca-suave: #fff6cc;
+
+  --color-tinta: #17171a;
+  --color-tinta-2: #45454d;
+  --color-tinta-3: #6b6b73;
+  --color-fundo: #f7f6f3;
   --color-cartao: #ffffff;
-  --color-linha: #e6e1d6;
-  --color-ok: #1f9d55;
-  --color-alerta: #d98c00;
-  --color-erro: #d33f2f;
+  --color-linha: #e7e4dd;
+  --color-linha-forte: #d6d2c8;
+
+  --color-ok: #15803d;
+  --color-ok-suave: #e7f5ec;
+  --color-alerta: #b45309;
+  --color-alerta-suave: #fdf1df;
+  --color-erro: #c0352b;
+  --color-erro-suave: #fcebea;
+  --color-info: #1d5fa8;
+  --color-info-suave: #e8f0fa;
 }
 
 html, body, #root { min-height: 100dvh; background: var(--color-fundo); color: var(--color-tinta); -webkit-font-smoothing: antialiased; }
+body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
 button, a, input, select { touch-action: manipulation; }
-input, select, textarea { @apply rounded-md border border-linha bg-cartao px-3 py-2 text-sm outline-none focus:border-marca focus:ring-2 focus:ring-marca/30; }
-@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed; }
-.btn-primario { @apply btn bg-marca text-tinta hover:bg-marca-esc; }
-.btn-secundario { @apply btn border border-linha bg-cartao hover:bg-fundo; }
+input, select, textarea { @apply rounded-lg border border-linha-forte bg-cartao px-3 py-2 text-sm outline-none transition placeholder:text-tinta-3/70 focus:border-tinta focus:ring-2 focus:ring-marca/50; }
+select { max-width: 100%; }
+input[type=checkbox], input[type=radio] { @apply h-4 w-4 rounded border-linha-forte p-0 accent-tinta; }
+:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45; }
+.btn-primario { @apply btn bg-marca text-tinta shadow-sm hover:bg-marca-esc; }
+.btn-secundario { @apply btn border border-linha-forte bg-cartao text-tinta hover:border-tinta-3 hover:bg-fundo; }
+.btn-fantasma { @apply btn px-2.5 text-tinta-2 hover:bg-tinta/5 hover:text-tinta; }
 .btn-perigo { @apply btn bg-erro text-white hover:opacity-90; }
-.cartao { @apply rounded-xl border border-linha bg-cartao p-4 shadow-sm; }
-.rotulo { @apply block text-xs font-semibold uppercase tracking-wide text-tinta-3; }
-table.grade { @apply w-full text-sm; }
-table.grade th { @apply sticky top-0 bg-fundo px-2 py-2 text-left text-xs font-semibold uppercase tracking-wide text-tinta-3; }
-table.grade td { @apply border-t border-linha px-2 py-2 align-middle; }
-.pill { @apply inline-block rounded-full px-2 py-0.5 text-xs font-semibold; }
+
+.cartao { @apply rounded-2xl border border-linha bg-cartao p-5 shadow-[0_1px_2px_rgba(23,23,26,0.04)]; }
+.rotulo { @apply block text-xs font-medium text-tinta-3; }
+
+/* Tabelas: cabeçalho discreto, números alinhados à direita com dígitos de mesma largura */
+table.grade { @apply w-full text-sm; font-variant-numeric: tabular-nums; }
+table.grade th { @apply sticky top-0 z-[1] bg-fundo px-3 py-2.5 text-left text-xs font-medium text-tinta-3; }
+table.grade td { @apply border-t border-linha px-3 py-2.5 align-middle; }
+table.grade tbody tr { @apply transition-colors; }
+table.grade tbody tr:hover td { @apply bg-fundo/60; }
+table.grade .num { @apply text-right whitespace-nowrap; }
+table.grade th.num { @apply text-right; }
+.num { font-variant-numeric: tabular-nums; }
+
+.pill { @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium; }
 
 /* Barra de rolagem discreta em listas internas */
 .rolagem-fina { scrollbar-width: thin; }

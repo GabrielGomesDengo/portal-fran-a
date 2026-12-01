@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { mudarStatus, registrarEvento } from '../../dados/pedidos'
 import { salvarPackingList, type PackingList, type Pallet, type Recebimento } from '../../dados/operacoes'
@@ -49,7 +50,7 @@ export function PainelPackingList({ pedido, produtos, recebimentos, inicial, dim
   }
 
   return (
-    <section className="cartao space-y-4 border-marca">
+    <section className="cartao space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Packing list</h2>
         <div className="text-sm text-tinta-2">{geral.pallets} pallets · {fmtNum(geral.caixas)} caixas · bruto {fmtNum(geral.bruto, 3)} kg · líquido {fmtNum(geral.liquido, 3)} kg</div>
@@ -92,8 +93,8 @@ export function PainelPackingList({ pedido, produtos, recebimentos, inicial, dim
       {erro ? <Erro erro={erro} /> : null}
       <div className="flex flex-wrap gap-2">
         {editavel && <button className="btn-secundario" onClick={addPallet}>+ Pallet</button>}
-        <button className="btn-primario" onClick={() => gerarPackingListPdf(pedido, pl, pallets, produtos, pl.numero)}>⬇ Packing list em PDF</button>
-        <button className="btn-secundario" onClick={() => exportarPackingListExcel(pedido, pl, pallets, produtos, pl.numero)}>⬇ Packing list em Excel</button>
+        <button className="btn-primario" onClick={() => gerarPackingListPdf(pedido, pl, pallets, produtos, pl.numero)}><Download size={16} aria-hidden /> Packing list em PDF</button>
+        <button className="btn-secundario" onClick={() => exportarPackingListExcel(pedido, pl, pallets, produtos, pl.numero)}><Download size={16} aria-hidden /> Packing list em Excel</button>
         {editavel && <>
           <button className="btn-secundario" disabled={ocupado} onClick={() => salvar(false)}>Salvar packing list</button>
           {pedido.status === 'packing_list' && <button className="btn-primario" disabled={ocupado || geral.caixas === 0} onClick={() => salvar(true)}>Gerar invoice →</button>}

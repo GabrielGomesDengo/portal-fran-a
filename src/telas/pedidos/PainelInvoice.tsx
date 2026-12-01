@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { mudarStatus, registrarEvento } from '../../dados/pedidos'
 import { salvarInvoice, type CreditNote, type Invoice, type InvoiceLinha, type Pallet, type Recebimento } from '../../dados/operacoes'
@@ -63,7 +64,7 @@ export function PainelInvoice({ pedido, produtos, pallets, recebimentos, inicial
   const f = (campos: Partial<Invoice>) => { setInv({ ...inv, ...campos }); setSalvo(false) }
 
   return (
-    <section className="cartao space-y-4 border-marca">
+    <section className="cartao space-y-5">
       <h2 className="font-semibold">Commercial invoice</h2>
       <div className="grid gap-3 md:grid-cols-6">
         <label><span className="rotulo">Nº invoice</span><input className="mt-1 w-full" value={inv.numero} disabled={!editavel} onChange={(e) => f({ numero: e.target.value })} placeholder="108321" /></label>
@@ -99,9 +100,9 @@ export function PainelInvoice({ pedido, produtos, pallets, recebimentos, inicial
       <label className="block"><span className="rotulo">Observação</span><input className="mt-1 w-full" value={inv.observacao ?? ''} disabled={!editavel} onChange={(e) => f({ observacao: e.target.value || null })} /></label>
       {erro ? <Erro erro={erro} /> : null}
       <div className="flex flex-wrap gap-2">
-        <button className="btn-primario" onClick={() => gerarInvoicePdf(pedido, inv, calc, tot)}>⬇ Invoice em PDF</button>
-        <button className="btn-secundario" onClick={() => exportarInvoiceExcel(pedido, inv, calc, tot)}>⬇ Invoice em Excel</button>
-        <button className="btn-secundario" onClick={() => exportarArquivoSapExcel(pedido, inv, calc, produtos)}>⬇ Dados para NF (SAP)</button>
+        <button className="btn-primario" onClick={() => gerarInvoicePdf(pedido, inv, calc, tot)}><Download size={16} aria-hidden /> Invoice em PDF</button>
+        <button className="btn-secundario" onClick={() => exportarInvoiceExcel(pedido, inv, calc, tot)}><Download size={16} aria-hidden /> Invoice em Excel</button>
+        <button className="btn-secundario" onClick={() => exportarArquivoSapExcel(pedido, inv, calc, produtos)}><Download size={16} aria-hidden /> Dados para NF (SAP)</button>
         {editavel && <>
           <button className="btn-secundario" disabled={ocupado} onClick={() => salvar(false)}>Salvar invoice</button>
           {pedido.status === 'invoice_gerada' && <button className="btn-primario" disabled={ocupado} onClick={() => salvar(true)}>Concluir pedido</button>}

@@ -53,7 +53,7 @@ export function PainelSupply({ pedido, itens, produtos, contract, userId, aoConc
   const total = linhas.reduce((s, l) => s + (prod(l.sku)?.preco_interco_eur ?? 0) * l.qtd_aprovada, 0)
 
   return (
-    <section className="cartao space-y-4 border-marca">
+    <section className="cartao space-y-5">
       <h2 className="font-semibold">Validação do Supply</h2>
       {pedido.fora_prazo && <p className="rounded-md border border-alerta/40 bg-alerta/10 p-3 text-sm"><b>Pedido fora do prazo</b> ({pedido.antecedencia_dias} dias de antecedência). Justificativa da França: <i>{pedido.justificativa_prazo ?? '—'}</i>. Aprovar confirma a exceção; o indicador de ciclo mantém o pedido marcado como colocado com atraso.</p>}
       <div className="grid gap-3 md:grid-cols-3">
