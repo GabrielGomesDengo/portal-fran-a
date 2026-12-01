@@ -4,6 +4,7 @@ import { VisaoGeral } from './VisaoGeral'
 import { Importar } from './Importar'
 import { Cargas } from './Cargas'
 import { Auditoria } from './Auditoria'
+import { Abas, CabecalhoPagina } from '../../../components/ui'
 
 const ABAS = [
   { id: 'visao', rotulo: 'Visão geral' },
@@ -24,20 +25,10 @@ export function Manutencao() {
   const ir = (a: Aba, extra: Record<string, string> = {}) => setParams({ aba: a, ...extra })
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Manutenção</h1>
-        <p className="text-sm text-tinta-3">Atualização das bases e cadastros do portal. Visível só para o admin; toda carga mostra a prévia antes de gravar e pode ser desfeita.</p>
-      </div>
-      <nav className="flex flex-wrap gap-1 border-b border-linha" role="tablist">
-        {ABAS.map((a) => (
-          <button key={a.id} role="tab" aria-selected={aba === a.id}
-            onClick={() => { if (a.id === 'importar') { setBaseImportar(undefined); setChaveImportar((k) => k + 1) } if (a.id !== 'cargas') setCargaNova(undefined); ir(a.id) }}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm ${aba === a.id ? 'border-marca font-semibold' : 'border-transparent text-tinta-2 hover:text-tinta'}`}>
-            {a.rotulo}
-          </button>
-        ))}
-      </nav>
+    <div className="space-y-6">
+      <CabecalhoPagina titulo="Manutenção" subtitulo="Atualização das bases e cadastros. Só o admin vê; toda carga mostra a prévia antes de gravar e pode ser desfeita." />
+      <Abas abas={ABAS.map((a) => ({ id: a.id, rotulo: a.rotulo }))} ativa={aba}
+        onChange={(id) => { if (id === 'importar') { setBaseImportar(undefined); setChaveImportar((k) => k + 1) } if (id !== 'cargas') setCargaNova(undefined); ir(id) }} />
       {aba === 'visao' && <VisaoGeral onImportar={(b) => { setBaseImportar(b); setChaveImportar((k) => k + 1); ir('importar', { base: b }) }} />}
       {aba === 'importar' && <Importar key={chaveImportar} baseInicial={baseImportar} onConcluir={(ids) => { setCargaNova(ids); ir('cargas') }} />}
       {aba === 'cargas' && <Cargas key={cargaNova?.join() ?? 0} destaque={cargaNova} />}

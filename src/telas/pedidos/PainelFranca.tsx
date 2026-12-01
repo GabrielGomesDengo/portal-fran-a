@@ -27,14 +27,17 @@ export function PainelFranca({ pedido, itens, produtos, alteracoes, motivoRecusa
       {erro ? <Erro erro={erro} /> : null}
       <div className="flex gap-2">
         <button className="btn-primario" onClick={() => nav('/pedidos/novo')}>{t('Fazer um novo pedido')}</button>
-        <button className="btn-secundario" disabled={ocupado} onClick={() => acao('cancelado')}>{t('Encerrar este pedido')}</button>
+        <button className="btn-secundario" disabled={ocupado} onClick={() => { if (window.confirm(t('Cancelar este pedido? Esta ação não pode ser desfeita.'))) acao('cancelado') }}>{t('Encerrar este pedido')}</button>
       </div>
     </section>
   )
   const diffs = itens.filter((i) => i.qtd_aprovada !== null && i.qtd_aprovada !== i.qtd_solicitada)
   return (
-    <section className="cartao space-y-4">
-      <h2 className="font-semibold">{t('O Supply ajustou o pedido. Você aceita as alterações?')}</h2>
+    <section className="cartao space-y-4 border-marca ring-1 ring-marca/40">
+      <div>
+        <h2 className="text-base font-semibold">{t('O Supply ajustou o pedido. Você aceita as alterações?')}</h2>
+        <p className="mt-0.5 text-sm text-tinta-3">{t('Ao aceitar, o pedido segue para o planejamento da produção.')}</p>
+      </div>
       {alteracoes.length > 0 && (
         <table className="grade">
           <thead><tr><th>{t('Quando')}</th><th>{t('Item')}</th><th>{t('O que mudou')}</th><th>{t('De')}</th><th>{t('Para')}</th></tr></thead>
@@ -45,9 +48,9 @@ export function PainelFranca({ pedido, itens, produtos, alteracoes, motivoRecusa
       )}
       {diffs.length === 0 && alteracoes.length === 0 && <p className="text-sm text-tinta-3">{t('Nenhuma diferença registrada.')}</p>}
       {erro ? <Erro erro={erro} /> : null}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button className="btn-primario" disabled={ocupado} onClick={() => acao('aprovado')}>{t('Aceitar e seguir para a produção')}</button>
-        <button className="btn-perigo" disabled={ocupado} onClick={() => acao('cancelado')}>{t('Recusar e cancelar o pedido')}</button>
+        <button className="btn-secundario text-erro hover:!border-erro/60" disabled={ocupado} onClick={() => { if (window.confirm(t('Cancelar este pedido? Esta ação não pode ser desfeita.'))) acao('cancelado') }}>{t('Recusar e cancelar o pedido')}</button>
       </div>
     </section>
   )

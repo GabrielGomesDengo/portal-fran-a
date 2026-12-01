@@ -3,6 +3,8 @@ import { excluirCampanha, listarCampanhas, salvarCampanha } from '../../dados/ca
 import { listarProdutos, salvarProduto } from '../../dados/produtos'
 import { LISTA_SAZONALIDADES, SAZONALIDADES, situacaoCampanha, validarCampanha, type Campanha, type Sazonalidade, type SituacaoCampanha } from '../../dominio/campanhas'
 import { SeloSazonal } from '../../components/Sazonal'
+import { CabecalhoPagina } from '../../components/ui'
+import { Plus } from 'lucide-react'
 import { Carregando, Erro } from '../../components/Carregando'
 import { fmtData, hoje } from '../../lib/formatos'
 import type { Produto } from '../../tipos/dominio'
@@ -52,13 +54,9 @@ export function Campanhas() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Campanhas sazonais</h1>
-          <p className="text-sm text-tinta-3">Itens de <b>Páscoa</b> e <b>Natal</b> só aparecem para a França enquanto houver campanha aberta, e só para embarques dentro da janela da campanha.</p>
-        </div>
-        {!form && <button className="btn-primario" onClick={() => setForm(vazio())}>+ Nova campanha</button>}
-      </div>
+      <CabecalhoPagina titulo="Campanhas sazonais"
+        subtitulo={<>Itens de <b>Páscoa</b> e <b>Natal</b> só aparecem para a França com campanha aberta, e só para embarques dentro da janela.</>}
+        acoes={!form && <button className="btn-primario" onClick={() => setForm(vazio())}><Plus size={16} aria-hidden /> Nova campanha</button>} />
       {semEstrutura && <p className="rounded-md bg-alerta/10 p-3 text-sm text-alerta">O banco ainda não tem a estrutura de campanhas (migration 011). As telas já estão prontas; aplique a migration para começar a usar.</p>}
       {erro != null && <Erro erro={erro} />}
 

@@ -26,18 +26,19 @@ const MINHA_VEZ: Record<Perfil, StatusPedido[]> = {
   admin: [],
 }
 
-type Base = { pedidos: Pedido[]; eventos: Map<string, EventoCiclo[]>; itens: PedidoItem[]; params: Record<string, string>; campanhas: Campanha[] }
+export type Base = { pedidos: Pedido[]; eventos: Map<string, EventoCiclo[]>; itens: PedidoItem[]; params: Record<string, string>; campanhas: Campanha[] }
+
+export async function carregarBaseInicio(): Promise<Base> {
+  const [pedidos, evs, itens, params, campanhas] = await Promise.all([listarPedidos(), listarTodosEventos(), listarTodosItens(), carregarParametros(), listarCampanhas().catch(() => [])])
+  const eventos = new Map<string, EventoCiclo[]>(); for (const e of evs) { const l = eventos.get(e.pedido_id) ?? []; l.push(e); eventos.set(e.pedido_id, l) }
+  return { pedidos, eventos, itens, params, campanhas }
+}
 
 export function Inicio() {
   const { perfil } = useAuth()
   const [base, setBase] = useState<Base | null>(null)
   const [erro, setErro] = useState<unknown>(null)
-  useEffect(() => {
-    Promise.all([listarPedidos(), listarTodosEventos(), listarTodosItens(), carregarParametros(), listarCampanhas().catch(() => [])]).then(([pedidos, evs, itens, params, campanhas]) => {
-      const eventos = new Map<string, EventoCiclo[]>(); for (const e of evs) { const l = eventos.get(e.pedido_id) ?? []; l.push(e); eventos.set(e.pedido_id, l) }
-      setBase({ pedidos, eventos, itens, params, campanhas })
-    }).catch(setErro)
-  }, [])
+  useEffect(() => { carregarBaseInicio().then(setBase).catch(setErro) }, [])
   if (erro) return <Erro erro={erro} />
   if (!base || !perfil) return <Carregando />
   return perfil.perfil === 'franca' ? <InicioFranca base={base} nome={perfil.nome} /> : <InicioInterno base={base} perfil={perfil.perfil} nome={perfil.nome} />
@@ -150,11 +151,7 @@ const ABERTO = (s: StatusPedido) => !['concluido', 'cancelado'].includes(s)
 type FiltroInicio = 'minha_vez' | 'embarque' | 'fora_prazo' | 'andamento' | 'todos'
 
 function InicioInterno({ base, perfil, nome }: { base: Base; perfil: Perfil; nome: string }) {
-  const nav = useNavigate()
-  const linhas = useMemo(() => base.pedidos.map((p) => {
-    const ev = base.eventos.get(p.id) ?? []; const c = calcularCiclo(ev, p.criado_em, p.data_embarque); const r = regrasDoModal(base.params, p.modal ?? 'aereo')
-    return { p, ev, c, r, total: totalPedido(p, base.itens), minha: perfil === 'admin' ? false : MINHA_VEZ[perfil].includes(p.status), aberto: ABERTO(p.status) }
-  }).sort((a, b) => Number(b.minha) - Number(a.minha) || Number(b.aberto) - Number(a.aberto) || a.p.data_embarque.localeCompare(b.p.data_embarque)), [base, perfil])
+  const linhas = useMemo(() => montarLinhas(base, perfil), [base, perfil])
   const conta = {
     minha: linhas.filter((l) => l.minha).length,
     embarque: linhas.filter((l) => l.aberto && l.c.diasAteEmbarque <= 14).length,
@@ -191,61 +188,7 @@ function InicioInterno({ base, perfil, nome }: { base: Base; perfil: Perfil; nom
             <h2 className="text-base font-semibold">{TITULO[filtro]} <span className="font-normal text-tinta-3">({lista.length})</span></h2>
             {filtro !== 'todos' && <button className="btn-fantasma !py-1 text-sm" onClick={() => setFiltro('todos')}>Ver todos</button>}
           </div>
-          {lista.length === 0 ? <div className="p-5"><Vazio icone={CheckCircle2} titulo="Tudo em dia" texto="Nenhum pedido neste filtro." /></div> : (<>
-            {/* Celular: lista de cartões */}
-            <ul className="divide-y divide-linha md:hidden">
-              {lista.map(({ p, ev, c, total, minha, aberto }) => (
-                <li key={p.id}>
-                  <Link to={`/pedidos/${p.id}`} className="block space-y-2 px-5 py-4 active:bg-tinta/[0.03]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {p.modal === 'maritimo' ? <Ship size={15} className="text-tinta-3" aria-hidden /> : <PlaneTakeoff size={15} className="text-tinta-3" aria-hidden />}
-                      <span className="font-medium text-tinta">{p.numero}</span>
-                      {minha && <Selo tom="marca">sua vez</Selo>}
-                      {p.fora_prazo && aberto && <Selo tom="atencao" icone={Clock3}>fora do prazo</Selo>}
-                      <ChevronRight size={16} className="ml-auto text-tinta-3" aria-hidden />
-                    </div>
-                    <div className="flex items-center justify-between gap-3 text-xs text-tinta-2"><span>{ROTULO_STATUS[p.status]}{aberto && COM_QUEM[p.status] ? ` · com ${COM_QUEM[p.status]}` : ''}</span></div>
-                    <ProgressoMini pedido={p} eventos={ev} />
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="num">{fmtData(p.data_embarque)} {aberto && <span className={`text-xs ${c.diasAteEmbarque < 0 ? 'text-erro' : c.diasAteEmbarque <= 14 ? 'text-alerta' : 'text-tinta-3'}`}>· {c.diasAteEmbarque < 0 ? `passou há ${-c.diasAteEmbarque} d` : `em ${c.diasAteEmbarque} d`}</span>}</span>
-                      <span className="font-medium num">{fmtEur(total)}</span>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="grade">
-                <thead><tr><th>Pedido</th><th className="w-48">Etapa</th><th>Com</th><th>Embarque</th><th className="num">Valor</th><th className="w-8" /></tr></thead>
-                <tbody>
-                  {lista.map(({ p, ev, c, r, total, minha, aberto }) => {
-                    const ModalI = p.modal === 'maritimo' ? Ship : PlaneTakeoff
-                    return (
-                      <tr key={p.id} className="cursor-pointer" onClick={() => nav(`/pedidos/${p.id}`)}>
-                        <td>
-                          <div className="flex items-center gap-2">
-                            <ModalI size={15} className="shrink-0 text-tinta-3" aria-label={r.rotulo} />
-                            <Link to={`/pedidos/${p.id}`} className="font-medium text-tinta hover:underline" onClick={(e) => e.stopPropagation()}>{p.numero}</Link>
-                            {minha && <Selo tom="marca">sua vez</Selo>}
-                            {p.fora_prazo && aberto && <Selo tom="atencao" icone={Clock3} title={p.justificativa_prazo ?? ''}>fora do prazo</Selo>}
-                          </div>
-                          {p.po_franca && <div className="mt-0.5 pl-6 text-xs text-tinta-3">PO {p.po_franca}</div>}
-                        </td>
-                        <td><div className="mb-1.5 text-xs text-tinta-2">{ROTULO_STATUS[p.status]}</div><ProgressoMini pedido={p} eventos={ev} /></td>
-                        <td className="text-sm text-tinta-2">{aberto ? COM_QUEM[p.status] ?? '—' : '—'}</td>
-                        <td className="whitespace-nowrap">
-                          <div className="num">{fmtData(p.data_embarque)}</div>
-                          {aberto && <div className={`text-xs ${c.diasAteEmbarque < 0 ? 'font-medium text-erro' : c.diasAteEmbarque <= 14 ? 'font-medium text-alerta' : 'text-tinta-3'}`}>{c.diasAteEmbarque < 0 ? `passou há ${-c.diasAteEmbarque} d` : c.diasAteEmbarque === 0 ? 'hoje' : `em ${c.diasAteEmbarque} d`}</div>}
-                        </td>
-                        <td className="num">{fmtEur(total)}</td>
-                        <td className="text-tinta-3"><ChevronRight size={16} aria-hidden /></td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>)}
+          <TabelaPedidos linhas={lista} />
         </section>
 
         <aside className="space-y-5">
@@ -287,21 +230,76 @@ function InicioInterno({ base, perfil, nome }: { base: Base; perfil: Perfil; nom
   )
 }
 
-/** Lista simples usada em /pedidos. */
-export function ListaPedidos({ pedidos }: { pedidos: Pedido[] }) {
+
+export type LinhaPedidoLista = { p: Pedido; ev: EventoCiclo[]; c: ReturnType<typeof calcularCiclo>; r: ReturnType<typeof regrasDoModal>; total: number; minha: boolean; aberto: boolean }
+
+/** Linhas da lista de pedidos (início e página Pedidos). */
+export function montarLinhas(base: Base, perfil: Perfil): LinhaPedidoLista[] {
+  return base.pedidos.map((p) => {
+    const ev = base.eventos.get(p.id) ?? []; const c = calcularCiclo(ev, p.criado_em, p.data_embarque); const r = regrasDoModal(base.params, p.modal ?? 'aereo')
+    return { p, ev, c, r, total: totalPedido(p, base.itens), minha: perfil === 'admin' ? false : MINHA_VEZ[perfil].includes(p.status), aberto: ABERTO(p.status) }
+  }).sort((a, b) => Number(b.minha) - Number(a.minha) || Number(b.aberto) - Number(a.aberto) || a.p.data_embarque.localeCompare(b.p.data_embarque))
+}
+
+/** Tabela de pedidos (cartões no celular). */
+export function TabelaPedidos({ linhas, vazio = 'Nenhum pedido neste filtro.' }: { linhas: LinhaPedidoLista[]; vazio?: string }) {
+  const nav = useNavigate()
+  if (linhas.length === 0) return <div className="p-5"><Vazio icone={CheckCircle2} titulo="Tudo em dia" texto={vazio} /></div>
   return (
-    <table className="grade">
-      <thead><tr><th>Nº</th><th>Modal</th><th>Embarque</th><th>Chegada FR</th><th>Status</th><th></th></tr></thead>
-      <tbody>
-        {pedidos.map((p) => (
-          <tr key={p.id}>
-            <td className="font-mono">{p.numero}</td><td>{p.modal === 'maritimo' ? 'Marítimo' : 'Aéreo'}</td>
-            <td>{fmtData(p.data_embarque)}</td><td>{fmtData(p.data_chegada_fr)}</td>
-            <td><span className="pill bg-marca/30">{ROTULO_STATUS[p.status]}</span>{p.fora_prazo && <span className="pill ml-1 bg-alerta/15 text-alerta">fora do prazo</span>}</td>
-            <td className="text-right"><Link className="text-sm underline" to={`/pedidos/${p.id}`}>Abrir</Link></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+            {/* Celular: lista de cartões */}
+            <ul className="divide-y divide-linha md:hidden">
+              {linhas.map(({ p, ev, c, total, minha, aberto }) => (
+                <li key={p.id}>
+                  <Link to={`/pedidos/${p.id}`} className="block space-y-2 px-5 py-4 active:bg-tinta/[0.03]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {p.modal === 'maritimo' ? <Ship size={15} className="text-tinta-3" aria-hidden /> : <PlaneTakeoff size={15} className="text-tinta-3" aria-hidden />}
+                      <span className="font-medium text-tinta">{p.numero}</span>
+                      {minha && <Selo tom="marca">sua vez</Selo>}
+                      {p.fora_prazo && aberto && <Selo tom="atencao" icone={Clock3}>fora do prazo</Selo>}
+                      <ChevronRight size={16} className="ml-auto text-tinta-3" aria-hidden />
+                    </div>
+                    <div className="flex items-center justify-between gap-3 text-xs text-tinta-2"><span>{ROTULO_STATUS[p.status]}{aberto && COM_QUEM[p.status] ? ` · com ${COM_QUEM[p.status]}` : ''}</span></div>
+                    <ProgressoMini pedido={p} eventos={ev} />
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="num">{fmtData(p.data_embarque)} {aberto && <span className={`text-xs ${c.diasAteEmbarque < 0 ? 'text-erro' : c.diasAteEmbarque <= 14 ? 'text-alerta' : 'text-tinta-3'}`}>· {c.diasAteEmbarque < 0 ? `passou há ${-c.diasAteEmbarque} d` : `em ${c.diasAteEmbarque} d`}</span>}</span>
+                      <span className="font-medium num">{fmtEur(total)}</span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="grade">
+                <thead><tr><th>Pedido</th><th className="w-48">Etapa</th><th>Com</th><th>Embarque</th><th className="num">Valor</th><th className="w-8" /></tr></thead>
+                <tbody>
+                  {linhas.map(({ p, ev, c, r, total, minha, aberto }) => {
+                    const ModalI = p.modal === 'maritimo' ? Ship : PlaneTakeoff
+                    return (
+                      <tr key={p.id} className="cursor-pointer" onClick={() => nav(`/pedidos/${p.id}`)}>
+                        <td>
+                          <div className="flex items-center gap-2">
+                            <ModalI size={15} className="shrink-0 text-tinta-3" aria-label={r.rotulo} />
+                            <Link to={`/pedidos/${p.id}`} className="font-medium text-tinta hover:underline" onClick={(e) => e.stopPropagation()}>{p.numero}</Link>
+                            {minha && <Selo tom="marca">sua vez</Selo>}
+                            {p.fora_prazo && aberto && <Selo tom="atencao" icone={Clock3} title={p.justificativa_prazo ?? ''}>fora do prazo</Selo>}
+                          </div>
+                          {p.po_franca && <div className="mt-0.5 pl-6 text-xs text-tinta-3">PO {p.po_franca}</div>}
+                        </td>
+                        <td><div className="mb-1.5 text-xs text-tinta-2">{ROTULO_STATUS[p.status]}</div><ProgressoMini pedido={p} eventos={ev} /></td>
+                        <td className="text-sm text-tinta-2">{aberto ? COM_QUEM[p.status] ?? '—' : '—'}</td>
+                        <td className="whitespace-nowrap">
+                          <div className="tabular-nums">{fmtData(p.data_embarque)}</div>
+                          {aberto && <div className={`text-xs ${c.diasAteEmbarque < 0 ? 'font-medium text-erro' : c.diasAteEmbarque <= 14 ? 'font-medium text-alerta' : 'text-tinta-3'}`}>{c.diasAteEmbarque < 0 ? `passou há ${-c.diasAteEmbarque} d` : c.diasAteEmbarque === 0 ? 'hoje' : `em ${c.diasAteEmbarque} d`}</div>}
+                        </td>
+                        <td className="num">{fmtEur(total)}</td>
+                        <td className="text-tinta-3"><ChevronRight size={16} aria-hidden /></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+    </>
   )
 }

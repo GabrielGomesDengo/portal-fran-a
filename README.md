@@ -63,6 +63,13 @@ Importar o repositório (framework Vite), cadastrar `VITE_SUPABASE_URL` e
 `VITE_SUPABASE_ANON_KEY`. `vercel.json` reescreve as rotas para `index.html`. No Supabase,
 adicionar a URL da Vercel em *Authentication > URL Configuration*.
 
+## Sistema visual
+
+- Cores com papel definido (`src/index.css`): **amarelo Dengo** só para marca, botão principal e seleção; **verde** ok, **âmbar** atenção, **vermelho** problema, **azul** informação.
+- Fonte Inter, ícones Lucide (`lucide-react`), números alinhados à direita com dígitos de mesma largura (`.num`).
+- Componentes base em `src/components/ui.tsx`: cabeçalho de página, KPI, selo, abas, aviso, estado vazio, barra.
+- Celular: cabeçalho compacto e navegação principal na barra inferior.
+
 ## Estrutura
 
 ```

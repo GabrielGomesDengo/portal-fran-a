@@ -135,4 +135,11 @@ export const FR: Record<string, string> = {
   // Início da França
   'Pedido {n} recusado pelo Supply': 'Commande {n} refusée par le Supply', 'O Supply ajustou o pedido {n}': 'Le Supply a ajusté la commande {n}',
   'Veja as mudanças e responda para o pedido seguir.': 'Consultez les modifications et répondez pour que la commande avance.', 'Responder': 'Répondre',
+  // Login
+  'Pedidos da França, do pedido ao embarque, num só lugar.': "Les commandes France, de la commande à l'expédition, au même endroit.",
+  'Acompanhe cada etapa: análise, produção, documentos e chegada.': 'Suivez chaque étape : analyse, production, documents et arrivée.',
+  'Entrar no portal': 'Se connecter au portail', 'Ocultar senha': 'Masquer le mot de passe', 'Mostrar senha': 'Afficher le mot de passe',
+  'Mínimo de 8 caracteres.': '8 caractères minimum.', 'Aguarde…': 'Patientez…', 'Primeiro acesso?': 'Premier accès ?', 'Já tem conta?': 'Déjà un compte ?',
+  'Ao aceitar, o pedido segue para o planejamento da produção.': 'En acceptant, la commande passe à la planification de la production.',
+  'Cancelar este pedido? Esta ação não pode ser desfeita.': 'Annuler cette commande ? Cette action est irréversible.',
 }
