@@ -106,6 +106,9 @@ export function NovoPedido() {
   const bloqueados = itens.filter((i) => i.bloqueado || quebrados.includes(i))
   const total = itens.reduce((s, i) => s + i.total, 0)
   const totalCaixas = itens.reduce((s, i) => s + i.caixas, 0)
+  const totalUn = itens.filter((i) => i.produto.unidade.toLowerCase() !== 'kg').reduce((s, i) => s + i.qtd, 0)
+  const totalKg = itens.filter((i) => i.produto.unidade.toLowerCase() === 'kg').reduce((s, i) => s + i.qtd, 0)
+  const rotuloTotais = [totalUn ? `${fmtNum(totalUn)} ${t('un')}` : '', totalKg ? `${fmtNum(totalKg, 3)} kg` : ''].filter(Boolean).join(' + ')
 
   const setCx = (sku: string, cx: number) => setCarrinho((c) => ({ ...c, [sku]: Math.max(0, Math.trunc(cx || 0)) }))
 
@@ -246,7 +249,7 @@ export function NovoPedido() {
             <ul className="mt-2 space-y-1.5">
               {visiveis.length === 0 && <li className="cartao text-center text-sm text-tinta-3">{t('Nenhum produto encontrado com esses filtros.')}</li>}
               {visiveis.map((p) => { const cx = carrinho[p.sku] ?? 0; const no = cx > 0; const l = liberacao(p); const bloq = (!!l && !l.liberado) || semMultiplo(p); return (
-                <li key={p.sku} className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 transition md:grid-cols-[1fr_90px_200px_110px] ${bloq ? 'border-linha bg-fundo opacity-75' : no ? 'border-marca bg-marca-suave/70' : 'border-linha bg-cartao hover:border-linha-forte'}`}>
+                <li key={p.sku} className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 transition md:grid-cols-[1fr_90px_250px_110px] ${bloq ? 'border-linha bg-fundo opacity-75' : no ? 'border-marca bg-marca-suave/70' : 'border-linha bg-cartao hover:border-linha-forte'}`}>
                   <div className="min-w-0">
                     <div className="font-medium leading-tight">{p.sazonalidade && <SeloSazonal s={p.sazonalidade} className="mr-1.5 align-middle" />}{nomeProduto(p)}</div>
                     {semMultiplo(p) && <div className="mt-0.5 text-xs text-alerta">{t('Sem múltiplo de caixa cadastrado: fale com o Supply para liberar este item.')}</div>}
@@ -256,7 +259,7 @@ export function NovoPedido() {
                     </div>
                   </div>
                   <div className="text-right text-sm md:order-none">{fmtEur(p.preco_interco_eur)}<span className="text-xs text-tinta-3">/{um(p)}</span></div>
-                  <Stepper caixas={cx} unidades={cx * porCaixa(p)} um={um(p)} onChange={(v) => setCx(p.sku, v)} rotulo={nomeProduto(p)} bloqueado={bloq} />
+                  <Stepper caixas={cx} porCaixa={porCaixa(p)} um={um(p)} onChange={(v) => setCx(p.sku, v)} rotulo={nomeProduto(p)} bloqueado={bloq} />
                   <div className={`text-right font-semibold tabular-nums ${no ? '' : 'text-tinta-3'}`}>{no ? fmtEur(linhaTotal(p, cx)) : '—'}</div>
                 </li>) })}
             </ul>
@@ -266,11 +269,17 @@ export function NovoPedido() {
             <div className="sticky space-y-3" style={{ top: 'calc(var(--altura-cabecalho, 64px) + 12px)' }}>
               <ResumoEnvio regrasRotulo={regras.rotulo} embarque={dataEmbarque} chegada={chegada} foraPrazo={foraPrazo} onEditar={() => setPasso('envio')} />
               <div className="cartao space-y-3">
-                <div className="flex items-baseline justify-between"><h2 className="font-semibold">{t('Seu carrinho')}</h2><span className="text-xs text-tinta-3">{tp(itens.length, '{n} item', '{n} itens')} · {fmtNum(totalCaixas)} {t('cx')}</span></div>
+                <div className="flex items-baseline justify-between"><h2 className="font-semibold">{t('Seu carrinho')}</h2><span className="text-xs text-tinta-3">{tp(itens.length, '{n} item', '{n} itens')}</span></div>
                 {itens.length === 0 ? <p className="text-sm text-tinta-3">{t('Use + nos produtos para adicionar caixas.')}</p> : (
                   <ul className="rolagem-fina max-h-72 space-y-1.5 overflow-y-auto pr-1 text-sm">
-                    {itens.map((i) => <li key={i.sku} className="flex items-start justify-between gap-2"><span className="leading-tight">{nomeProduto(i.produto)}<span className="block text-xs text-tinta-3">{i.caixas} {t('cx')} · {fmtNum(i.qtd)} {um(i.produto)}</span></span><span className="whitespace-nowrap tabular-nums">{fmtEur(i.total)}</span></li>)}
+                    {itens.map((i) => <li key={i.sku} className="flex items-start justify-between gap-2"><span className="leading-tight">{nomeProduto(i.produto)}<span className="mt-0.5 block text-xs text-tinta-2"><b className="font-semibold text-tinta">{fmtNum(i.qtd, 3)} {um(i.produto)}</b> <span className="text-tinta-3">· {tp(i.caixas, '{n} caixa', '{n} caixas')}</span></span></span><span className="whitespace-nowrap tabular-nums">{fmtEur(i.total)}</span></li>)}
                   </ul>
+                )}
+                {itens.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-tinta/[0.04] p-3">
+                    <div><div className="text-[11px] text-tinta-3">{t('Total em unidades')}</div><div className="text-base font-semibold tabular-nums">{rotuloTotais}</div></div>
+                    <div><div className="text-[11px] text-tinta-3">{t('Caixas')}</div><div className="text-base font-semibold tabular-nums">{fmtNum(totalCaixas)}</div></div>
+                  </div>
                 )}
                 <div className="flex items-baseline justify-between border-t border-linha pt-2"><span className="text-sm">{t('Total estimado')}</span><span className="text-xl font-semibold tabular-nums">{fmtEur(total)}</span></div>
                 <button className="btn-primario w-full py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} <ArrowRight size={16} aria-hidden /></button>
@@ -280,7 +289,7 @@ export function NovoPedido() {
 
           {/* Barra inferior no celular/tablet */}
           <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-linha bg-cartao px-4 py-3 shadow-lg lg:hidden">
-            <div><div className="text-xs text-tinta-3">{tp(itens.length, '{n} item', '{n} itens')} · {fmtNum(totalCaixas)} {t('cx')}</div><div className="text-lg font-semibold tabular-nums">{fmtEur(total)}</div></div>
+            <div className="min-w-0"><div className="truncate text-xs text-tinta-2">{itens.length ? <><b className="font-semibold text-tinta">{rotuloTotais}</b> · {tp(totalCaixas, '{n} caixa', '{n} caixas')}</> : tp(0, '{n} item', '{n} itens')}</div><div className="text-lg font-semibold tabular-nums">{fmtEur(total)}</div></div>
             <button className="btn-primario px-5 py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} <ArrowRight size={16} aria-hidden /></button>
           </div>
         </div>
@@ -295,20 +304,26 @@ export function NovoPedido() {
           <ResumoEnvio regrasRotulo={regras.rotulo} embarque={dataEmbarque} chegada={chegada} foraPrazo={foraPrazo} onEditar={() => setPasso('envio')} horizontal />
           <div className="cartao overflow-x-auto p-0">
             <table className="grade">
-              <thead><tr><th>{t('Produto')}</th><th className="text-right">{t('Preço un.')}</th><th className="text-center">{t('Quantidade')}</th><th className="text-right">{t('Total')}</th><th /></tr></thead>
+              <thead><tr><th>{t('Produto')}</th><th className="num">{t('Preço un.')}</th><th className="text-center">{t('Caixas')}</th><th className="num">{t('Total em unidades')}</th><th className="num">{t('Total')}</th><th /></tr></thead>
               <tbody>
                 {itens.map((i) => (
                   <tr key={i.sku}>
                     <td><div className="font-medium">{i.produto.sazonalidade && <SeloSazonal s={i.produto.sazonalidade} className="mr-1.5 align-middle" />}{nomeProduto(i.produto)}</div>{i.bloqueado && <div className="text-xs font-semibold text-erro">{t('Fora da campanha para esta data de embarque: remova o item ou altere o envio.')}</div>}<div className="text-xs text-tinta-3"><span className="font-mono">{i.sku}</span> · {t('caixa com')} {fmtNum(porCaixa(i.produto))} {um(i.produto)}</div></td>
                     <td className="text-right">{fmtEur(i.preco_eur)}</td>
-                    <td><div className="flex justify-center"><Stepper caixas={i.caixas} unidades={i.qtd} um={um(i.produto)} onChange={(v) => setCx(i.sku, v)} rotulo={nomeProduto(i.produto)} /></div></td>
+                    <td><div className="flex justify-center"><Stepper caixas={i.caixas} porCaixa={porCaixa(i.produto)} um={um(i.produto)} onChange={(v) => setCx(i.sku, v)} rotulo={nomeProduto(i.produto)} compacto /></div></td>
+                    <td className="num"><div className="text-base font-semibold text-tinta">{fmtNum(i.qtd, 3)} {um(i.produto)}</div><div className="text-xs text-tinta-3">{i.caixas} × {fmtNum(porCaixa(i.produto), 3)}</div></td>
                     <td className="text-right font-semibold tabular-nums">{fmtEur(i.total)}</td>
                     <td><button className="text-sm text-erro underline" onClick={() => setCx(i.sku, 0)}>{t('Remover')}</button></td>
                   </tr>
                 ))}
-                {itens.length === 0 && <tr><td colSpan={5} className="text-center text-sm text-tinta-3">{t('O carrinho está vazio.')} <button className="underline" onClick={() => setPasso('catalogo')}>{t('Voltar ao catálogo')}</button></td></tr>}
+                {itens.length === 0 && <tr><td colSpan={6} className="text-center text-sm text-tinta-3">{t('O carrinho está vazio.')} <button className="underline" onClick={() => setPasso('catalogo')}>{t('Voltar ao catálogo')}</button></td></tr>}
               </tbody>
-              <tfoot><tr><td colSpan={3} className="text-right font-semibold">{tp(itens.length, '{n} item', '{n} itens')} · {tp(totalCaixas, '{n} caixa', '{n} caixas')} · {t('total estimado')}</td><td className="text-right text-lg font-semibold tabular-nums">{fmtEur(total)}</td><td /></tr></tfoot>
+              <tfoot><tr>
+                <td className="border-t border-linha px-3 py-3 text-sm text-tinta-2">{tp(itens.length, '{n} item', '{n} itens')}</td><td className="border-t border-linha" />
+                <td className="border-t border-linha px-3 py-3 text-center text-sm font-semibold">{tp(totalCaixas, '{n} caixa', '{n} caixas')}</td>
+                <td className="num border-t border-linha px-3 py-3 text-base font-semibold">{rotuloTotais || '—'}</td>
+                <td className="num border-t border-linha px-3 py-3 text-lg font-semibold">{fmtEur(total)}</td><td className="border-t border-linha" />
+              </tr></tfoot>
             </table>
           </div>
           <label className="block"><span className="rotulo">{t('Observações para a Dengo Brasil')}</span><textarea className="mt-1 w-full" rows={3} value={obs} onChange={(e) => setObs(e.target.value)} /></label>
@@ -344,7 +359,8 @@ function Etapas({ passo, irPara, podeAvancar, temItens }: { passo: Passo; irPara
   )
 }
 
-function Stepper({ caixas, unidades, um, onChange, rotulo, bloqueado }: { caixas: number; unidades: number; um: string; onChange: (v: number) => void; rotulo: string; bloqueado?: boolean }) {
+function Stepper({ caixas, porCaixa: pc, um, onChange, rotulo, bloqueado, compacto }: { caixas: number; porCaixa: number; um: string; onChange: (v: number) => void; rotulo: string; bloqueado?: boolean; compacto?: boolean }) {
+  const unidades = qtdDeCaixas(caixas, pc)
   const [aviso, setAviso] = useState(false)
   const travado = useRef(false)
   const avisar = () => { setAviso(true); window.setTimeout(() => setAviso(false), 2500) }
@@ -369,7 +385,9 @@ function Stepper({ caixas, unidades, um, onChange, rotulo, bloqueado }: { caixas
           onChange={(e) => digitar(e.target.value)} aria-label={`${t('Caixas de')} ${rotulo}`} disabled={bloqueado && caixas === 0} />
         <button type="button" className="grid h-9 w-9 place-items-center rounded-r-lg text-tinta hover:bg-tinta/5 disabled:opacity-30" disabled={bloqueado} onClick={() => onChange(caixas + 1)} aria-label={`${t('Adicionar uma caixa de')} ${rotulo}`}><Plus size={16} aria-hidden /></button>
       </div>
-      <span className="w-20 text-xs leading-tight text-tinta-3">{caixas > 0 ? <>{t('cx')}<br />= {fmtNum(unidades)} {um}</> : t('caixas')}</span>
+      {!compacto && (caixas > 0
+        ? <span className="w-24 leading-tight" aria-live="polite"><span className="block text-base font-semibold tabular-nums text-tinta">= {fmtNum(unidades, 3)} {um}</span><span className="block text-[11px] text-tinta-3">{caixas} × {fmtNum(pc, 3)} {um}</span></span>
+        : <span className="w-24 text-[11px] leading-tight text-tinta-3">{pc > 0 ? <>1 {t('cx')} = {fmtNum(pc, 3)} {um}</> : null}</span>)}
       {aviso && <span role="status" className="surgir absolute -bottom-6 left-0 whitespace-nowrap rounded-md bg-alerta-suave px-2 py-0.5 text-[11px] font-medium text-alerta md:left-1/2 md:-translate-x-1/2">{t('Só caixas inteiras')}</span>}
     </div>
   )
