@@ -29,6 +29,16 @@ função `minimo_dias_chegada` que espelha o motor TS) e `002_rls.sql` (polític
 Carga inicial feita a partir de `data/seed/`: 292 produtos (131 ativos = portfólio dos
 últimos 10 meses), parâmetros e tabela de contract date versão 1.
 
+### Rascunho de pedido (migration 015)
+
+A França pode montar o pedido e **salvar como rascunho** para enviar depois (botão no topo do
+pedido, no carrinho e na revisão; ao sair com alterações o portal pergunta se quer salvar).
+Rascunhos ficam na tela inicial com **Continuar** e **Descartar**.
+No banco: o número `FR-AAMM-NNNN` e a data do pedido só nascem no envio (rascunho usa
+`RASCUNHO-xxxxxxxx` e descartar não deixa buraco na numeração); rascunho só é visível para a
+França e para quem o criou, então não entra nas filas nem nos indicadores; no envio o banco
+confere de novo caixas fechadas (múltiplo atual) e sazonais dentro da campanha.
+
 ### Manutenção das bases (admin)
 
 Menu **Manutenção** (só admin): visão geral das bases e saúde do cadastro, importação por

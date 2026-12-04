@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, CalendarClock, CalendarRange, CheckCircle2, ChevronRight, Clock3, Inbox, Layers, MessageSquareReply, PlaneTakeoff, Plus, Ship } from 'lucide-react'
+import { ArrowRight, CalendarClock, CalendarRange, CheckCircle2, ChevronRight, Clock3, FilePen, Inbox, Layers, MessageSquareReply, PlaneTakeoff, Plus, Ship, Trash2 } from 'lucide-react'
 import { CabecalhoPagina, Kpi, Selo, Vazio } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
-import { listarPedidos, listarTodosEventos, listarTodosItens } from '../dados/pedidos'
+import { descartarRascunho, listarPedidos, listarTodosEventos, listarTodosItens } from '../dados/pedidos'
 import { carregarParametros } from '../dados/parametros'
 import { calcularCiclo, ETAPAS, type EventoCiclo } from '../dominio/ciclo'
 import { regrasDoModal } from '../dominio/modal'
 import { ProgressoMini } from '../components/Ciclo'
 import { ROTULO_STATUS, type Pedido, type PedidoItem, type Perfil, type StatusPedido } from '../tipos/dominio'
-import { fmtData, fmtEur } from '../lib/formatos'
+import { fmtData, fmtDataHora, fmtEur } from '../lib/formatos'
 import { Carregando, Erro } from '../components/Carregando'
-import { t } from '../i18n/idioma'
+import { t, tp } from '../i18n/idioma'
 import { listarCampanhas } from '../dados/campanhas'
 import { campanhasAbertas, type Campanha } from '../dominio/campanhas'
 import { SeloSazonal, rotuloCampanha } from '../components/Sazonal'
@@ -20,34 +20,36 @@ import { hoje, hoje as hojeL } from '../lib/formatos'
 
 /** Quais status pedem ação de cada perfil. */
 const MINHA_VEZ: Record<Perfil, StatusPedido[]> = {
-  franca: ['rascunho', 'aguardando_fr', 'recusado_supply'],
+  franca: ['aguardando_fr', 'recusado_supply'],
   supply: ['enviado', 'em_validacao_supply'],
   pcp: ['aprovado', 'em_planejamento_pcp'],
   operacoes: ['plano_concluido', 'em_recebimento', 'packing_list', 'invoice_gerada'],
   admin: [],
 }
 
-export type Base = { pedidos: Pedido[]; eventos: Map<string, EventoCiclo[]>; itens: PedidoItem[]; params: Record<string, string>; campanhas: Campanha[] }
+/** pedidos: só os enviados (rascunho não entra em filas nem indicadores); rascunhos à parte. */
+export type Base = { pedidos: Pedido[]; rascunhos: Pedido[]; eventos: Map<string, EventoCiclo[]>; itens: PedidoItem[]; params: Record<string, string>; campanhas: Campanha[] }
 
 export async function carregarBaseInicio(): Promise<Base> {
-  const [pedidos, evs, itens, params, campanhas] = await Promise.all([listarPedidos(), listarTodosEventos(), listarTodosItens(), carregarParametros(), listarCampanhas().catch(() => [])])
+  const [todos, evs, itens, params, campanhas] = await Promise.all([listarPedidos(), listarTodosEventos(), listarTodosItens(), carregarParametros(), listarCampanhas().catch(() => [])])
   const eventos = new Map<string, EventoCiclo[]>(); for (const e of evs) { const l = eventos.get(e.pedido_id) ?? []; l.push(e); eventos.set(e.pedido_id, l) }
-  return { pedidos, eventos, itens, params, campanhas }
+  return { pedidos: todos.filter((p) => p.status !== 'rascunho'), rascunhos: todos.filter((p) => p.status === 'rascunho'), eventos, itens, params, campanhas }
 }
 
 export function Inicio() {
   const { perfil } = useAuth()
   const [base, setBase] = useState<Base | null>(null)
   const [erro, setErro] = useState<unknown>(null)
-  useEffect(() => { carregarBaseInicio().then(setBase).catch(setErro) }, [])
+  const carregar = () => { carregarBaseInicio().then(setBase).catch(setErro) }
+  useEffect(carregar, [])
   if (erro) return <Erro erro={erro} />
   if (!base || !perfil) return <Carregando />
-  return perfil.perfil === 'franca' ? <InicioFranca base={base} nome={perfil.nome} /> : <InicioInterno base={base} perfil={perfil.perfil} nome={perfil.nome} />
+  return perfil.perfil === 'franca' ? <InicioFranca base={base} nome={perfil.nome} recarregar={carregar} /> : <InicioInterno base={base} perfil={perfil.perfil} nome={perfil.nome} recarregar={carregar} />
 }
 
 const totalPedido = (p: Pedido, itens: PedidoItem[]) => itens.filter((i) => i.pedido_id === p.id).reduce((s, i) => s + (i.preco_eur ?? 0) * (i.qtd_aprovada ?? i.qtd_solicitada), 0)
 
-function InicioFranca({ base, nome }: { base: Base; nome: string }) {
+function InicioFranca({ base, nome, recarregar }: { base: Base; nome: string; recarregar: () => void }) {
   const ativos = base.pedidos.filter((p) => !['concluido', 'cancelado'].includes(p.status)).sort((a, b) => Number(MINHA_VEZ.franca.includes(b.status)) - Number(MINHA_VEZ.franca.includes(a.status)) || a.data_embarque.localeCompare(b.data_embarque))
   const historico = base.pedidos.filter((p) => ['concluido', 'cancelado'].includes(p.status)).sort((a, b) => b.data_embarque.localeCompare(a.data_embarque))
   const acao = ativos.filter((p) => MINHA_VEZ.franca.includes(p.status))
@@ -81,6 +83,8 @@ function InicioFranca({ base, nome }: { base: Base; nome: string }) {
           <span className="btn-primario pointer-events-none w-full sm:w-auto">{t('Responder')} <ArrowRight size={16} aria-hidden /></span>
         </Link>
       ))}
+
+      <Rascunhos base={base} recarregar={recarregar} />
 
       {abertas.map((c) => (
         <Link key={c.id} to="/pedidos/novo" className="cartao flex flex-col gap-3 transition hover:shadow-md sm:flex-row sm:items-center">
@@ -136,6 +140,54 @@ function InicioFranca({ base, nome }: { base: Base; nome: string }) {
   )
 }
 
+/** Pedidos montados e ainda não enviados: continuar de onde parou ou descartar. */
+function Rascunhos({ base, recarregar }: { base: Base; recarregar: () => void }) {
+  const [erro, setErro] = useState<unknown>(null)
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  if (base.rascunhos.length === 0) return null
+  async function descartar(p: Pedido) {
+    if (!window.confirm(t('Descartar o rascunho com embarque em {d}? Os produtos escolhidos serão apagados e não dá para desfazer.', { d: fmtData(p.data_embarque) }))) return
+    setOcupado(p.id); setErro(null)
+    try { await descartarRascunho(p.id); recarregar() } catch (e) { setErro(e) } finally { setOcupado(null) }
+  }
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-base font-semibold">{t('Rascunhos')} <span className="font-normal text-tinta-3">({base.rascunhos.length})</span></h2>
+        <p className="text-sm text-tinta-3">{t('Pedidos montados e ainda não enviados à Dengo Brasil.')}</p>
+      </div>
+      {erro != null && <Erro erro={erro} />}
+      <ul className="space-y-2">
+        {base.rascunhos.map((p) => {
+          const its = base.itens.filter((i) => i.pedido_id === p.id)
+          const ModalI = p.modal === 'maritimo' ? Ship : PlaneTakeoff
+          const passou = p.data_embarque <= hojeL()
+          return (
+            <li key={p.id} className="flex flex-col gap-3 rounded-2xl border border-dashed border-linha-forte bg-cartao px-5 py-4 sm:flex-row sm:items-center">
+              <span className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-tinta/[0.06] text-tinta"><FilePen size={19} aria-hidden /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-tinta">
+                    <Selo>{t('Rascunho')}</Selo>
+                    <span className="inline-flex items-center gap-1.5"><ModalI size={14} className="text-tinta-3" aria-hidden />{t('Embarque')} {fmtData(p.data_embarque)}</span>
+                    {p.po_franca && <span className="text-sm font-normal text-tinta-3">· {p.po_franca}</span>}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-tinta-2">{tp(its.length, '{n} item', '{n} itens')} · <span className="tabular-nums">{fmtEur(totalPedido(p, base.itens))}</span> · <span className="text-tinta-3">{t('salvo em {d}', { d: fmtDataHora(p.atualizado_em) })}</span></span>
+                  {passou && <span className="mt-0.5 block text-xs font-medium text-alerta">{t('A data de embarque já passou: escolha outra ao continuar.')}</span>}
+                </span>
+              </span>
+              <span className="flex items-center gap-2 pl-[52px] sm:pl-0">
+                <button type="button" className="btn-fantasma text-sm text-tinta-3 hover:!text-erro" disabled={ocupado === p.id} onClick={() => descartar(p)}><Trash2 size={15} aria-hidden /> {t('Descartar')}</button>
+                <Link to={`/pedidos/novo?rascunho=${p.id}`} className="btn-secundario">{t('Continuar')} <ArrowRight size={16} aria-hidden /></Link>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 function CartaoPedido({ p, base }: { p: Pedido; base: Base }) {
   const ev = base.eventos.get(p.id) ?? []
   const c = calcularCiclo(ev, p.criado_em, p.data_embarque)
@@ -169,7 +221,7 @@ const COM_QUEM: Partial<Record<StatusPedido, string>> = {
 const ABERTO = (s: StatusPedido) => !['concluido', 'cancelado'].includes(s)
 type FiltroInicio = 'minha_vez' | 'embarque' | 'fora_prazo' | 'andamento' | 'todos'
 
-function InicioInterno({ base, perfil, nome }: { base: Base; perfil: Perfil; nome: string }) {
+function InicioInterno({ base, perfil, nome, recarregar }: { base: Base; perfil: Perfil; nome: string; recarregar: () => void }) {
   const linhas = useMemo(() => montarLinhas(base, perfil), [base, perfil])
   const conta = {
     minha: linhas.filter((l) => l.minha).length,
@@ -193,6 +245,8 @@ function InicioInterno({ base, perfil, nome }: { base: Base; perfil: Perfil; nom
         subtitulo={conta.minha ? <>Você tem <b>{conta.minha} {conta.minha === 1 ? 'pedido' : 'pedidos'}</b> esperando a sua ação.</> : perfil === 'admin' ? 'Visão geral de todos os pedidos.' : 'Nada pendente com você agora.'}
         acoes={perfil === 'admin' && <Link to="/pedidos/novo" className="btn-primario"><Plus size={16} aria-hidden /> Novo pedido</Link>}
       />
+
+      <Rascunhos base={base} recarregar={recarregar} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {perfil !== 'admin' && <Kpi rotulo="Sua vez" valor={conta.minha} icone={Inbox} tom={conta.minha ? 'marca' : undefined} detalhe={conta.minha ? 'pedem a sua ação' : 'nada pendente'} onClick={() => setFiltro('minha_vez')} ativo={filtro === 'minha_vez'} />}

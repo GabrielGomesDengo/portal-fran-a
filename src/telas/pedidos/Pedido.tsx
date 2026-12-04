@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight, CalendarClock, ClipboardCheck, Download, Factory, FileText, Hourglass, MessageSquareWarning, MoreHorizontal, PackageCheck, PlaneTakeoff, Ship, Truck, Undo2, XCircle,
   type LucideIcon,
@@ -76,6 +76,8 @@ export function Pedido() {
   if (!dados || !user || !perfil) return <Carregando />
   const { pedido, itens, produtos, eventos, alteracoes, contract, plano, leadEstoque, antecedenciaEstoque, recebimentos, packing, invoice, params } = dados
   const regras = regrasDoModal(params, pedido.modal ?? 'aereo')
+  // Rascunho ainda não é pedido: abre direto no editor para continuar de onde parou.
+  if (pedido.status === 'rascunho') return <Navigate to={`/pedidos/novo?rascunho=${pedido.id}`} replace />
   // A França vê só o rastreio do pedido (e a ação de aceitar ajustes, quando houver).
   if (perfil.perfil === 'franca') return <RastreioPedido dados={dados} novo={!!sp.get('novo')} userId={user.id} regras={regras} recarregar={carregar} />
 

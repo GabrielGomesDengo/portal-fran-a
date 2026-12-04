@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, Minus, PlaneTakeoff, Plus, Ship, Sparkles } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Check, FilePen, Minus, PlaneTakeoff, Plus, Save, Ship, Sparkles, Trash2 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { carregarParametros, type Parametros } from '../../dados/parametros'
 import { listarProdutos } from '../../dados/produtos'
 import { carregarTabelaContract } from '../../dados/contractDate'
-import { criarPedido } from '../../dados/pedidos'
+import { carregarPedido, criarPedido, descartarRascunho, listarRascunhos, salvarRascunho, type DadosPedido } from '../../dados/pedidos'
+import { Aviso } from '../../components/ui'
 import { emCaixasFechadas, qtdDeCaixas } from '../../dominio/caixas'
 import { listarCampanhas } from '../../dados/campanhas'
 import { campanhasAbertas, liberacaoSazonal, type Campanha, type Sazonalidade } from '../../dominio/campanhas'
@@ -13,9 +15,9 @@ import { SeloSazonal, nomeSazonalidade, rotuloCampanha } from '../../components/
 import { regrasDoModal, type Modal } from '../../dominio/modal'
 import { dataChegadaFR } from '../../dominio/contractDate'
 import { diaDaSemana, diasEntre, somarDias } from '../../dominio/calendario'
-import { fmtData, fmtEur, fmtNum, hoje } from '../../lib/formatos'
+import { fmtData, fmtDataHora, fmtEur, fmtNum, hoje } from '../../lib/formatos'
 import { Carregando, Erro } from '../../components/Carregando'
-import type { Produto } from '../../tipos/dominio'
+import type { Pedido, PedidoItem, Produto } from '../../tipos/dominio'
 import { t, tp, nomeProduto } from '../../i18n/idioma'
 
 type Passo = 'envio' | 'catalogo' | 'revisao'
@@ -27,7 +29,30 @@ const porCaixa = (p: Produto) => (p.multiplo_caixa && p.multiplo_caixa > 0 ? p.m
 const semMultiplo = (p: Produto) => porCaixa(p) === 0
 const um = (p: Produto) => (p.unidade.toLowerCase() === 'kg' ? 'kg' : t('UNID'))
 
+/** Retrato do que está na tela, para saber se há alterações ainda não salvas. */
+const assinar = (modal: Modal, data: string, just: string, po: string, obs: string, cart: Record<string, number>) =>
+  JSON.stringify([modal, data, just.trim(), po.trim(), obs.trim(), Object.entries(cart).filter(([, c]) => c > 0).sort()])
+const VAZIO = assinar('aereo', '', '', '', '', {})
+
+/**
+ * Novo pedido ou rascunho (?rascunho=id). Trocar de rascunho pela URL recria o editor;
+ * quando o próprio editor grava o id na URL ao salvar pela primeira vez, ele continua montado.
+ */
 export function NovoPedido() {
+  const [sp, setSp] = useSearchParams()
+  const id = sp.get('rascunho')
+  const proprios = useRef(new Set<string>())
+  const [chave, setChave] = useState(() => id ?? 'novo')
+  const anterior = useRef(id)
+  useEffect(() => {
+    if (id === anterior.current) return
+    anterior.current = id
+    if (!(id && proprios.current.has(id))) setChave(`${id ?? 'novo'}-${Date.now()}`)
+  }, [id])
+  return <EditorPedido key={chave} idInicial={id} aoCriarRascunho={(novo) => { proprios.current.add(novo); setSp({ rascunho: novo }, { replace: true }) }} />
+}
+
+function EditorPedido({ idInicial, aoCriarRascunho }: { idInicial: string | null; aoCriarRascunho: (id: string) => void }) {
   const { user } = useAuth()
   const nav = useNavigate()
   const [params, setParams] = useState<Parametros | null>(null)
@@ -48,12 +73,46 @@ export function NovoPedido() {
   const [soCarrinho, setSoCarrinho] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [campanhas, setCampanhas] = useState<Campanha[]>([])
+  // Rascunho
+  const [rascunhoId, setRascunhoId] = useState<string | null>(idInicial)
+  const [salvoEm, setSalvoEm] = useState<string | null>(null)
+  const [assinaturaSalva, setAssinaturaSalva] = useState(VAZIO)
+  const [salvando, setSalvando] = useState(false)
+  const [acabouDeSalvar, setAcabouDeSalvar] = useState(false)
+  const [outrosRascunhos, setOutrosRascunhos] = useState<Pedido[]>([])
+  const [revisarData, setRevisarData] = useState(false)
+  const [retirados, setRetirados] = useState<string[]>([])
+  const [saida, setSaida] = useState<string | null>(null)   // destino pendente quando há alterações não salvas
+  const liberado = useRef(false)
 
   useEffect(() => {
-    Promise.all([carregarParametros(), listarProdutos(true), carregarTabelaContract(), listarCampanhas()])
-      .then(([p, pr, c, camp]) => { setParams(p); setProdutos(pr); setContractVersao(c.versao); setCampanhas(camp) })
+    Promise.all([carregarParametros(), listarProdutos(true), carregarTabelaContract(), listarCampanhas(),
+      idInicial ? carregarPedido(idInicial) : Promise.resolve(null), idInicial ? Promise.resolve([]) : listarRascunhos().catch(() => [] as Pedido[])])
+      .then(([p, pr, c, camp, rasc, outros]) => {
+        if (rasc && rasc.pedido.status !== 'rascunho') { nav(`/pedidos/${rasc.pedido.id}`, { replace: true }); return }
+        setParams(p); setProdutos(pr); setContractVersao(c.versao); setCampanhas(camp); setOutrosRascunhos(outros)
+        if (rasc) abrirRascunho(rasc.pedido, rasc.itens, p, pr)
+      })
       .catch(setErro)
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Preenche a tela com o rascunho salvo e abre na etapa que faz sentido. */
+  function abrirRascunho(r: Pedido, its: PedidoItem[], p: Parametros, pr: Produto[]) {
+    const m: Modal = r.modal ?? 'aereo'
+    const cart: Record<string, number> = {}; const fora: string[] = []
+    for (const i of its) {
+      const prd = pr.find((x) => x.sku === i.sku)
+      if (!prd) { fora.push(i.sku); continue }   // produto inativado depois que o rascunho foi salvo
+      cart[i.sku] = Number(i.caixas_solicitadas) || (porCaixa(prd) ? Math.round(Number(i.qtd_solicitada) / porCaixa(prd)) : 0)
+    }
+    const just = r.justificativa_prazo ?? ''
+    setModal(m); setDataEmbarque(r.data_embarque); setJustificativa(just); setPoFranca(r.po_franca ?? ''); setObs(r.observacao ?? ''); setCarrinho(cart)
+    setSalvoEm(r.atualizado_em); setAssinaturaSalva(fora.length ? '' : assinar(m, r.data_embarque, just, r.po_franca ?? '', r.observacao ?? '', cart)); setRetirados(fora)
+    const rg = regrasDoModal(p, m); const hj = hoje()
+    const dataOk = r.data_embarque > hj && (r.data_embarque >= somarDias(hj, rg.antecedenciaPedidoDias) || just.trim().length >= 5)
+    setRevisarData(!dataOk)
+    setPasso(!dataOk ? 'envio' : Object.keys(cart).length ? 'revisao' : 'catalogo')
+  }
   useEffect(() => { window.scrollTo({ top: 0 }) }, [passo])
 
   const regras = params ? regrasDoModal(params, modal) : null
@@ -112,19 +171,72 @@ export function NovoPedido() {
 
   const setCx = (sku: string, cx: number) => setCarrinho((c) => ({ ...c, [sku]: Math.max(0, Math.trunc(cx || 0)) }))
 
+  // ---------- Rascunho: salvar, enviar depois, descartar ----------
+  const assinatura = assinar(modal, dataEmbarque, justificativa, poFranca, obs, carrinho)
+  const sujo = assinatura !== assinaturaSalva
+  const temRascunho = itens.length > 0 || !!rascunhoId
+  const podeSalvar = !!dataEmbarque && temRascunho && sujo && !salvando && !enviando
+  const protegido = sujo && temRascunho && !enviando
+  const protegidoRef = useRef(protegido); protegidoRef.current = protegido && !liberado.current
+
+  // Sair com alterações não salvas: o navegador pergunta ao fechar/recarregar; links do portal abrem a nossa pergunta.
+  useEffect(() => {
+    const antes = (e: BeforeUnloadEvent) => { if (protegidoRef.current) { e.preventDefault(); e.returnValue = '' } }
+    const clique = (e: MouseEvent) => {
+      if (!protegidoRef.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const a = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || a.target === '_blank' || a.hasAttribute('download') || a.origin !== window.location.origin) return
+      const destino = a.pathname + a.search
+      if (destino === window.location.pathname + window.location.search) return
+      e.preventDefault(); e.stopPropagation(); setSaida(destino)
+    }
+    window.addEventListener('beforeunload', antes); document.addEventListener('click', clique, true)
+    return () => { window.removeEventListener('beforeunload', antes); document.removeEventListener('click', clique, true) }
+  }, [])
+
+  const dadosPedido = (): DadosPedido => ({
+    dataEmbarque, transitDias: regras!.transitDias, contractVersao,
+    poFranca: poFranca.trim() || null, observacao: obs.trim() || null,
+    itens: itens.map((i) => ({ sku: i.sku, qtd: i.qtd, caixas: i.caixas, preco_eur: i.preco_eur })),
+    modal, antecedenciaDias: antecedencia ?? 0, foraPrazo, justificativaPrazo: foraPrazo ? justificativa.trim() || null : null,
+  })
+  const marcarSalvo = (id: string, quando: string, sig: string) => {
+    if (!rascunhoId) { setRascunhoId(id); aoCriarRascunho(id) }
+    setSalvoEm(quando); setAssinaturaSalva(sig); setRetirados([])
+  }
+
+  async function salvar(): Promise<boolean> {
+    if (!user || !regras || !podeSalvar) return false
+    setSalvando(true); setErro(null)
+    const sig = assinatura
+    try {
+      const p = await salvarRascunho({ ...dadosPedido(), userId: user.id, id: rascunhoId })
+      marcarSalvo(p.id, p.atualizado_em, sig); setAcabouDeSalvar(true)
+      return true
+    } catch (e) { setErro(e); return false } finally { setSalvando(false) }
+  }
+
   async function enviar() {
     if (!user || !regras) return
     setEnviando(true); setErro(null)
+    const sig = assinatura
     try {
-      const pedido = await criarPedido({
-        userId: user.id, dataEmbarque, transitDias: regras.transitDias, contractVersao,
-        poFranca: poFranca.trim() || null, observacao: obs.trim() || null,
-        itens: itens.map((i) => ({ sku: i.sku, qtd: i.qtd, caixas: i.caixas, preco_eur: i.preco_eur })),
-        modal, antecedenciaDias: antecedencia ?? 0, foraPrazo, justificativaPrazo: foraPrazo ? justificativa.trim() : null,
-      })
+      const pedido = await criarPedido({ ...dadosPedido(), userId: user.id, id: rascunhoId, aoSalvar: (id) => marcarSalvo(id, new Date().toISOString(), sig) })
+      liberado.current = true
       nav(`/pedidos/${pedido.id}?novo=1`)
     } catch (e) { setErro(e); setEnviando(false) }
   }
+
+  async function descartar() {
+    if (!window.confirm(rascunhoId ? t('Descartar este rascunho? Os produtos escolhidos serão apagados e não dá para desfazer.') : t('Descartar este pedido? Os produtos escolhidos serão apagados.'))) return
+    try {
+      if (rascunhoId) await descartarRascunho(rascunhoId)
+      liberado.current = true; protegidoRef.current = false
+      nav('/')
+    } catch (e) { setErro(e) }
+  }
+
+  function sair(destino: string) { liberado.current = true; protegidoRef.current = false; setSaida(null); nav(destino) }
 
   const janela = (c: Campanha) => c.embarque_de && c.embarque_ate ? t('embarques de {de} a {ate}', { de: fmtData(c.embarque_de), ate: fmtData(c.embarque_ate) })
     : c.embarque_ate ? t('embarques até {ate}', { ate: fmtData(c.embarque_ate) }) : c.embarque_de ? t('embarques a partir de {de}', { de: fmtData(c.embarque_de) }) : t('qualquer data de embarque')
@@ -134,7 +246,18 @@ export function NovoPedido() {
 
   return (
     <div className="space-y-5 pb-24 lg:pb-0">
-      <Etapas passo={passo} irPara={(p) => { if (p === 'envio' || dataValida) setPasso(p) }} podeAvancar={dataValida} temItens={itens.length > 0} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1"><Etapas passo={passo} irPara={(p) => { if (p === 'envio' || dataValida) setPasso(p) }} podeAvancar={dataValida} temItens={itens.length > 0} /></div>
+        {temRascunho && (
+          <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+            <EstadoRascunho salvando={salvando} sujo={sujo} rascunho={!!rascunhoId} salvoEm={salvoEm} />
+            <button type="button" className="btn-secundario shrink-0 whitespace-nowrap !py-1.5 text-sm" disabled={!podeSalvar} onClick={salvar}><Save size={15} aria-hidden /> {t('Salvar rascunho')}</button>
+            <button type="button" className="btn-fantasma !p-2 text-tinta-3 hover:!text-erro" onClick={descartar} title={rascunhoId ? t('Descartar rascunho') : t('Descartar pedido')} aria-label={rascunhoId ? t('Descartar rascunho') : t('Descartar pedido')}><Trash2 size={16} aria-hidden /></button>
+          </div>
+        )}
+      </div>
+      {retirados.length > 0 && <Aviso tom="atencao" titulo={tp(retirados.length, '{n} produto do rascunho não está mais disponível', '{n} produtos do rascunho não estão mais disponíveis')}>{t('Eles foram retirados do pedido: {skus}. Salve o rascunho para confirmar.', { skus: retirados.join(', ') })}</Aviso>}
+      {erro && passo !== 'revisao' && !saida ? <Erro erro={erro} /> : null}
 
       {passo === 'envio' && (
         <section className="mx-auto max-w-3xl space-y-6 surgir">
@@ -142,6 +265,16 @@ export function NovoPedido() {
             <h1 className="text-2xl font-semibold">{t('Como e quando vamos enviar?')}</h1>
             <p className="mt-1 text-sm text-tinta-2">{t('Escolha o modal e a data de embarque na fábrica. Com isso calculamos a chegada na França e as validades.')}</p>
           </header>
+          {revisarData && !dataValida && <Aviso tom="atencao" titulo={t('Revise a data de embarque deste rascunho')}>{dataEmbarque <= hojeL ? t('A data salva já passou. Escolha uma nova data para continuar.') : t('Com a data salva, o pedido agora fica fora do prazo recomendado. Escolha outra data ou informe o motivo.')}</Aviso>}
+          {!rascunhoId && outrosRascunhos.length > 0 && (
+            <Aviso tom="info" icone={FilePen} titulo={tp(outrosRascunhos.length, 'Você tem {n} rascunho salvo', 'Você tem {n} rascunhos salvos')}>
+              <ul className="mt-1 space-y-1">
+                {outrosRascunhos.slice(0, 3).map((r) => (
+                  <li key={r.id}><Link to={`/pedidos/novo?rascunho=${r.id}`} className="font-medium underline underline-offset-2 hover:text-tinta">{t('Continuar o rascunho com embarque em {d}', { d: fmtData(r.data_embarque) })}</Link> <span className="text-tinta-3">· {t('salvo em {d}', { d: fmtDataHora(r.atualizado_em) })}</span></li>
+                ))}
+              </ul>
+            </Aviso>
+          )}
 
           <fieldset>
             <legend className="rotulo mb-2">{t('Modal de envio')}</legend>
@@ -283,6 +416,7 @@ export function NovoPedido() {
                 )}
                 <div className="flex items-baseline justify-between border-t border-linha pt-2"><span className="text-sm">{t('Total estimado')}</span><span className="text-xl font-semibold tabular-nums">{fmtEur(total)}</span></div>
                 <button className="btn-primario w-full py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} <ArrowRight size={16} aria-hidden /></button>
+                {temRascunho && <button className="btn-secundario w-full" disabled={!podeSalvar} onClick={salvar}><Save size={15} aria-hidden /> {sujo || !rascunhoId ? t('Salvar rascunho') : t('Rascunho salvo')}</button>}
               </div>
             </div>
           </aside>
@@ -290,7 +424,10 @@ export function NovoPedido() {
           {/* Barra inferior no celular/tablet */}
           <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-linha bg-cartao px-4 py-3 shadow-lg lg:hidden">
             <div className="min-w-0"><div className="truncate text-xs text-tinta-2">{itens.length ? <><b className="font-semibold text-tinta">{rotuloTotais}</b> · {tp(totalCaixas, '{n} caixa', '{n} caixas')}</> : tp(0, '{n} item', '{n} itens')}</div><div className="text-lg font-semibold tabular-nums">{fmtEur(total)}</div></div>
-            <button className="btn-primario px-5 py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} <ArrowRight size={16} aria-hidden /></button>
+            <div className="flex shrink-0 gap-2">
+              {temRascunho && <button className="btn-secundario px-3 py-3" disabled={!podeSalvar} onClick={salvar} aria-label={t('Salvar rascunho')} title={t('Salvar rascunho')}><Save size={18} aria-hidden /></button>}
+              <button className="btn-primario px-5 py-3" disabled={itens.length === 0} onClick={() => setPasso('revisao')}>{t('Revisar pedido')} <ArrowRight size={16} aria-hidden /></button>
+            </div>
           </div>
         </div>
       )}
@@ -330,15 +467,52 @@ export function NovoPedido() {
           <p className="text-xs text-tinta-3">{t('Valores aproximados pelo preço intercompany EXW. O valor final é o da invoice comercial.')}</p>
           {quebrados.length > 0 && <p className="rounded-xl bg-erro-suave px-4 py-3 text-sm text-erro">{t('Há itens fora de caixa fechada. Ajuste ou remova antes de enviar.')}</p>}
           {itens.some((i) => i.bloqueado) && <p className="rounded-xl bg-erro-suave px-4 py-3 text-sm text-erro">{tp(itens.filter((i) => i.bloqueado).length, '{n} item sazonal está fora da janela da campanha para esta data de embarque.', '{n} itens sazonais estão fora da janela da campanha para esta data de embarque.')}</p>}
-          {erro ? <Erro erro={erro} /> : null}
-          <div className="flex flex-wrap justify-between gap-2">
+          {erro && !saida ? <Erro erro={erro} /> : null}
+          {acabouDeSalvar && !sujo && rascunhoId && (
+            <Aviso tom="ok" icone={Check} titulo={t('Rascunho salvo')} acao={<Link to="/" className="btn-secundario !py-1.5 text-sm">{t('Ir para o início')}</Link>}>
+              {t('Ele fica na sua tela inicial até você enviar. Nada vai para a Dengo Brasil antes disso.')}
+            </Aviso>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <button className="btn-secundario" onClick={() => setPasso('catalogo')}><ArrowLeft size={16} aria-hidden /> {t('Voltar ao catálogo')}</button>
-            <button className="btn-primario px-6 py-3 text-base" disabled={enviando || itens.length === 0 || bloqueados.length > 0} onClick={enviar}>{enviando ? t('Enviando…') : foraPrazo ? t('Enviar para aprovação') : t('Enviar pedido')}</button>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn-secundario px-5 py-3 text-base" disabled={!podeSalvar} onClick={salvar}><Save size={16} aria-hidden /> {salvando ? t('Salvando…') : sujo || !rascunhoId ? t('Salvar e enviar depois') : t('Rascunho salvo')}</button>
+              <button className="btn-primario px-6 py-3 text-base" disabled={enviando || salvando || itens.length === 0 || bloqueados.length > 0} onClick={enviar}>{enviando ? t('Enviando…') : foraPrazo ? t('Enviar para aprovação') : t('Enviar pedido')}</button>
+            </div>
           </div>
         </section>
       )}
+
+      {saida && createPortal(
+        <div className="fixed inset-0 z-50 grid place-items-center bg-tinta/40 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-saida" onClick={(e) => { if (e.target === e.currentTarget) setSaida(null) }}>
+          <div className="cartao surgir w-full max-w-md space-y-4 shadow-xl">
+            <div>
+              <h2 id="titulo-saida" className="text-lg font-semibold">{t('Salvar o pedido antes de sair?')}</h2>
+              <p className="mt-1 text-sm text-tinta-2">{t('Há alterações que ainda não foram salvas. Salve como rascunho para continuar depois de onde parou.')}</p>
+            </div>
+            {erro ? <Erro erro={erro} /> : null}
+            <div className="flex flex-col gap-2">
+              <button className="btn-primario w-full py-2.5" disabled={!podeSalvar} onClick={async () => { if (await salvar()) sair(saida) }}><Save size={16} aria-hidden /> {salvando ? t('Salvando…') : t('Salvar rascunho e sair')}</button>
+              <div className="grid grid-cols-2 gap-2">
+                <button className="btn-secundario" disabled={salvando} onClick={() => setSaida(null)} autoFocus>{t('Continuar editando')}</button>
+                <button className="btn-secundario text-erro hover:!border-erro/60" disabled={salvando} onClick={() => sair(saida)}>{t('Sair sem salvar')}</button>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   )
+}
+
+function EstadoRascunho({ salvando, sujo, rascunho, salvoEm }: { salvando: boolean; sujo: boolean; rascunho: boolean; salvoEm: string | null }) {
+  const texto = salvando ? t('Salvando…')
+    : sujo ? (rascunho ? t('Alterações não salvas') : t('Ainda não salvo'))
+    : salvoEm ? (new Date(salvoEm).toDateString() === new Date().toDateString()
+      ? t('Rascunho salvo às {h}', { h: new Date(salvoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) })
+      : t('Rascunho salvo em {d}', { d: fmtDataHora(salvoEm) })) : ''
+  return <span className={`min-w-0 flex-1 text-xs sm:flex-none ${sujo && !salvando && rascunho ? 'text-alerta' : 'text-tinta-3'}`} aria-live="polite">{!sujo && !salvando && salvoEm && <Check size={13} className="mr-1 inline text-ok" aria-hidden />}{texto}</span>
 }
 
 function Etapas({ passo, irPara, podeAvancar, temItens }: { passo: Passo; irPara: (p: Passo) => void; podeAvancar: boolean; temItens: boolean }) {
@@ -347,7 +521,7 @@ function Etapas({ passo, irPara, podeAvancar, temItens }: { passo: Passo; irPara
   return (
     <nav aria-label={t('Etapas do pedido')}><ol className="flex items-center gap-2 text-sm">
       {lista.map((x, i) => (
-        <li key={x.p} className={`flex items-center gap-2 ${i < lista.length - 1 ? 'flex-1' : ''}`}>
+        <li key={x.p} className={`flex min-w-fit items-center gap-2 ${i < lista.length - 1 ? 'flex-1' : ''}`}>
           <button disabled={!x.ok} onClick={() => irPara(x.p)} aria-current={passo === x.p ? 'step' : undefined}
             className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 transition disabled:cursor-not-allowed ${passo === x.p ? 'bg-tinta text-white' : i < idx ? 'text-tinta hover:bg-tinta/5' : 'text-tinta-3'}`}>
             <span className={`grid h-6 w-6 place-items-center rounded-full text-xs font-semibold ${passo === x.p ? 'bg-marca text-tinta' : i < idx ? 'bg-tinta text-white' : 'border-2 border-linha-forte'}`}>{i < idx ? <Check size={13} strokeWidth={3} aria-hidden /> : i + 1}</span>

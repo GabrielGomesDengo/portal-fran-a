@@ -24,7 +24,7 @@ export async function carregarBaseIndicadores(): Promise<BaseIndicadores> {
   ])
   for (const r of [plano, rec, inv]) if (r.error) throw r.error
   return {
-    pedidos, itens, produtos, params, contract: c.tabela, eventos,
+    pedidos: pedidos.filter((p) => p.status !== 'rascunho'), itens, produtos, params, contract: c.tabela, eventos,
     plano: (plano.data ?? []) as BaseIndicadores['plano'],
     recebimentos: ((rec.data ?? []) as BaseIndicadores['recebimentos']).map((r) => ({ ...r, qtd_recebida: Number(r.qtd_recebida) })),
     invoices: (inv.data ?? []).map((i) => ({ id: i.id, pedido_id: i.pedido_id, numero: i.numero, data: i.data, delivery_date: i.delivery_date,

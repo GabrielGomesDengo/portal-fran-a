@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import type { Pedido, PedidoItem, StatusPedido } from '../tipos/dominio'
+import { t } from '../i18n/idioma'
 
 export type ItemCarrinho = { sku: string; qtd: number; caixas: number; preco_eur: number | null }
 
@@ -19,25 +20,75 @@ export async function carregarPedido(id: string): Promise<{ pedido: Pedido; iten
   return { pedido: pedido as Pedido, itens: (itens ?? []) as PedidoItem[] }
 }
 
-/** Cria o pedido já com os itens e o marca como enviado (gera evento). */
-export async function criarPedido(args: {
-  userId: string; dataEmbarque: string; transitDias: number; contractVersao: number;
+export type DadosPedido = {
+  dataEmbarque: string; transitDias: number; contractVersao: number
   poFranca: string | null; observacao: string | null; itens: ItemCarrinho[]
   modal: 'aereo' | 'maritimo'; antecedenciaDias: number; foraPrazo: boolean; justificativaPrazo: string | null
-}): Promise<Pedido> {
-  const { data: pedido, error } = await supabase.from('pedido').insert({
-    criado_por: args.userId, data_embarque: args.dataEmbarque, transit_dias: args.transitDias,
-    contract_versao: args.contractVersao, po_franca: args.poFranca, observacao: args.observacao, status: 'enviado',
-    modal: args.modal, antecedencia_dias: args.antecedenciaDias, fora_prazo: args.foraPrazo, justificativa_prazo: args.justificativaPrazo,
-  }).select('*').single()
+}
+
+const camposPedido = (a: DadosPedido) => ({
+  data_embarque: a.dataEmbarque, transit_dias: a.transitDias, contract_versao: a.contractVersao,
+  po_franca: a.poFranca, observacao: a.observacao, modal: a.modal,
+  antecedencia_dias: a.antecedenciaDias, fora_prazo: a.foraPrazo, justificativa_prazo: a.justificativaPrazo,
+})
+
+/** Rascunhos visíveis para quem está logado (a França vê os da equipe; os demais, só os próprios). */
+export async function listarRascunhos(): Promise<Pedido[]> {
+  const { data, error } = await supabase.from('pedido').select('*').eq('status', 'rascunho').order('atualizado_em', { ascending: false })
   if (error) throw error
-  const p = pedido as Pedido
-  const { error: e2 } = await supabase.from('pedido_item').insert(args.itens.map((i) => ({
-    pedido_id: p.id, sku: i.sku, qtd_solicitada: i.qtd, caixas_solicitadas: i.caixas, preco_eur: i.preco_eur,
-  })))
-  if (e2) throw e2
-  await registrarEvento(p.id, null, 'enviado', args.userId, args.foraPrazo ? `Pedido fora do prazo (${args.antecedenciaDias} dias de antecedência)` : null)
+  return (data ?? []) as Pedido[]
+}
+
+/**
+ * Salva o pedido como rascunho (cria na primeira vez; depois atualiza cabeçalho e itens).
+ * O número definitivo FR-AAMM-NNNN só é gerado no envio.
+ */
+export async function salvarRascunho(args: DadosPedido & { userId: string; id?: string | null }): Promise<Pedido> {
+  let p: Pedido
+  if (!args.id) {
+    const { data, error } = await supabase.from('pedido').insert({ ...camposPedido(args), criado_por: args.userId, status: 'rascunho' }).select('*').single()
+    if (error) throw error
+    p = data as Pedido
+  } else {
+    const { data, error } = await supabase.from('pedido').update(camposPedido(args)).eq('id', args.id).eq('status', 'rascunho').select('*')
+    if (error) throw error
+    if (!data?.length) throw new Error(t('Este rascunho não está mais disponível: ele pode ter sido enviado ou descartado por outra pessoa da equipe. Recarregue a página.'))
+    p = data[0] as Pedido
+  }
+  const skus = args.itens.map((i) => i.sku)
+  let del = supabase.from('pedido_item').delete().eq('pedido_id', p.id)
+  if (skus.length) del = del.not('sku', 'in', `(${skus.map((s) => `"${s}"`).join(',')})`)
+  const { error: e1 } = await del
+  if (e1) throw e1
+  if (args.itens.length) {
+    const { error: e2 } = await supabase.from('pedido_item').upsert(args.itens.map((i) => ({
+      pedido_id: p.id, sku: i.sku, qtd_solicitada: i.qtd, caixas_solicitadas: i.caixas, preco_eur: i.preco_eur,
+    })), { onConflict: 'pedido_id,sku' })
+    if (e2) throw e2
+  }
   return p
+}
+
+/** Envia um rascunho já salvo: o banco confere os itens, gera o número e registra o evento. */
+export async function enviarRascunho(id: string, userId: string, foraPrazo: boolean, antecedenciaDias: number): Promise<void> {
+  const { data, error } = await supabase.from('pedido').update({ status: 'enviado' }).eq('id', id).eq('status', 'rascunho').select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error(t('Este rascunho não está mais disponível: ele pode ter sido enviado ou descartado por outra pessoa da equipe. Recarregue a página.'))
+  await registrarEvento(id, 'rascunho', 'enviado', userId, foraPrazo ? `Pedido fora do prazo (${antecedenciaDias} dias de antecedência)` : null)
+}
+
+/** Salva e envia de uma vez (o pedido nasce como rascunho e muda para enviado). */
+export async function criarPedido(args: DadosPedido & { userId: string; id?: string | null; aoSalvar?: (id: string) => void }): Promise<Pedido> {
+  const p = await salvarRascunho(args)
+  args.aoSalvar?.(p.id)
+  await enviarRascunho(p.id, args.userId, args.foraPrazo, args.antecedenciaDias)
+  return p
+}
+
+export async function descartarRascunho(id: string): Promise<void> {
+  const { data, error } = await supabase.from('pedido').delete().eq('id', id).eq('status', 'rascunho').select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error(t('Não foi possível descartar: o rascunho pode já ter sido enviado ou descartado. Recarregue a página.'))
 }
 
 export async function registrarEvento(pedidoId: string, de: StatusPedido | null, para: StatusPedido, usuario: string, motivo: string | null) {
