@@ -7,17 +7,25 @@ import { fmtData, fmtNum } from '../../lib/formatos'
 import { Erro } from '../../components/Carregando'
 import type { Pedido, PedidoItem, Produto } from '../../tipos/dominio'
 import { linkReuniaoTeams, resumoDoPlano } from '../../documentos/reuniaoTeams'
+import type { Inclusao } from '../../dominio/inclusao'
+import { SeloInclusao, fundoInclusao, inclusoesPorSku } from '../../components/Inclusao'
+import { Aviso } from '../../components/ui'
 
 const ROTULO_AT: Record<Atendimento, string> = { sim: 'SIM', avaliar: 'AVALIAR', nao: 'NÃO' }
 const COR_AT: Record<Atendimento, string> = { sim: 'bg-ok/15 text-ok', avaliar: 'bg-alerta/15 text-alerta', nao: 'bg-erro/15 text-erro' }
 
-export function PainelPCP({ pedido, itens, produtos, plano, contract, leadEstoque, antecedenciaEstoque, userId, editavel, aoConcluir }: {
+export function PainelPCP({ pedido, itens, produtos, plano, contract, leadEstoque, antecedenciaEstoque, userId, editavel, aoConcluir, inclusoes = [] }: {
   pedido: Pedido; itens: PedidoItem[]; produtos: Produto[]; plano: LotePlano[]; contract: FaixaContractDate[]
-  leadEstoque: number; antecedenciaEstoque: number; userId: string; editavel: boolean; aoConcluir: () => void
+  leadEstoque: number; antecedenciaEstoque: number; userId: string; editavel: boolean; aoConcluir: () => void; inclusoes?: Inclusao[]
 }) {
-  const inicial = useMemo<LotePlano[]>(() => plano.length > 0 ? plano : itens.map((i) => ({
-    pedido_id: pedido.id, sku: i.sku, lote_seq: 1, atendimento: null, qtd_planejada: i.qtd_aprovada ?? i.qtd_solicitada, semana_producao: null, data_producao: null, motivo: null,
-  })), [plano, itens, pedido.id])
+  // Plano salvo + uma linha para cada item ainda sem lote (itens incluídos depois do plano, por exemplo).
+  const novaLinha = (i: PedidoItem): LotePlano => ({ pedido_id: pedido.id, sku: i.sku, lote_seq: 1, atendimento: null, qtd_planejada: i.qtd_aprovada ?? i.qtd_solicitada, semana_producao: null, data_producao: null, motivo: null })
+  const inicial = useMemo<LotePlano[]>(() => {
+    const comPlano = new Set(plano.map((l) => l.sku))
+    return [...plano, ...itens.filter((i) => !comPlano.has(i.sku)).map(novaLinha)]
+  }, [plano, itens, pedido.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const incPorSku = inclusoesPorSku(itens, inclusoes)
+  const semPlano = plano.length > 0 ? itens.filter((i) => !plano.some((l) => l.sku === i.sku)) : []
   const [lotes, setLotes] = useState<LotePlano[]>(inicial)
   const [erro, setErro] = useState<unknown>(null); const [ocupado, setOcupado] = useState(false); const [salvo, setSalvo] = useState(false)
   const prod = (sku: string) => produtos.find((p) => p.sku === sku)
@@ -69,6 +77,11 @@ export function PainelPCP({ pedido, itens, produtos, plano, contract, leadEstoqu
 
   return (
     <section className="cartao space-y-5">
+      {semPlano.length > 0 && (
+        <Aviso tom="atencao" titulo={semPlano.length === 1 ? '1 item ainda sem plano' : `${semPlano.length} itens ainda sem plano`}>
+          {semPlano.map((i) => prod(i.sku)?.descricao_br ?? i.sku).join(', ')}. {semPlano.some((i) => incPorSku.has(i.sku)) ? (semPlano.length === 1 ? 'Entrou por inclusão depois do plano: ' : 'Entraram por inclusão depois do plano: ') : ''}defina atendimento, quantidade e data e salve o plano.
+        </Aviso>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Plano de produção</h2>
         <p className="text-sm text-tinta-3">Embarque {fmtData(pedido.data_embarque)} · chegada FR {fmtData(pedido.data_chegada_fr)} · <b>produzir até {fmtData(maxima)}</b> (estoque D+{leadEstoque}, {antecedenciaEstoque} dias antes do embarque)</p>
@@ -82,10 +95,11 @@ export function PainelPCP({ pedido, itens, produtos, plano, contract, leadEstoqu
               const sit = l.data_producao ? situacaoProducao(l.data_producao, minima, maxima) : null
               const validade = l.data_producao && p?.shelf_life_dias ? validadeDoLote(l.data_producao, p.shelf_life_dias) : null
               const primeiro = l.lote_seq === 1 || lotes[idx - 1]?.sku !== l.sku
+              const inc = incPorSku.get(l.sku)
               return (
-                <tr key={`${l.sku}-${l.lote_seq}`} className={!primeiro ? 'bg-fundo/60' : ''}>
+                <tr key={`${l.sku}-${l.lote_seq}`} className={inc ? fundoInclusao(inc.antecedencia_dias) : !primeiro ? 'bg-fundo/60' : ''}>
                   <td className="font-mono">{primeiro ? l.sku : ''}{l.lote_seq > 1 && <span className="text-xs text-tinta-3"> lote {l.lote_seq}</span>}</td>
-                  <td className="min-w-60">{primeiro && <><span className="font-medium text-tinta">{p?.descricao_br}</span><div className="text-xs text-tinta-3">shelf life {p?.shelf_life_dias ?? '—'} d</div></>}</td>
+                  <td className="min-w-60">{primeiro && <><span className="font-medium text-tinta">{p?.descricao_br}</span><div className="flex flex-wrap items-center gap-1.5 text-xs text-tinta-3">shelf life {p?.shelf_life_dias ?? '—'} d{inc && <SeloInclusao dias={inc.antecedencia_dias} />}</div></>}</td>
                   <td className="num">{primeiro && tot && <>{fmtNum(tot.aprovado)}{tot.planejado !== tot.aprovado && <div className={`text-xs ${tot.planejado < tot.aprovado ? 'text-erro' : 'text-alerta'}`}>planejado {fmtNum(tot.planejado)}</div>}</>}</td>
                   <td className="text-xs">{minima ? <>{fmtData(minima)}<br />até {fmtData(maxima)}</> : <span className="text-erro">sem regra</span>}</td>
                   <td>{editavel ? (

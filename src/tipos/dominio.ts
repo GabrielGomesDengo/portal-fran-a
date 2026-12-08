@@ -78,6 +78,8 @@ export type PedidoItem = {
   caixas_solicitadas: number | null
   preco_eur: number | null
   observacao: string | null
+  /** Linha que entrou por inclusão aprovada depois do envio. */
+  inclusao_id?: number | null
 }
 
 export type PerfilUsuario = { user_id: string; nome: string; email: string; perfil: Perfil; ativo: boolean }

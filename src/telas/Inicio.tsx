@@ -17,6 +17,9 @@ import { campanhasAbertas, type Campanha } from '../dominio/campanhas'
 import { SeloSazonal, rotuloCampanha } from '../components/Sazonal'
 import { FOTOS_FAIXA, ImagemMarca, useFotoDaVez } from '../components/Marca'
 import { hoje, hoje as hojeL } from '../lib/formatos'
+import { listarSkusPlanejados, listarTodasInclusoes } from '../dados/inclusoes'
+import { inclusoesSemPlano, planoJaConcluido, type Inclusao } from '../dominio/inclusao'
+import { SeloInclusoesPedido } from '../components/Inclusao'
 
 /** Quais status pedem ação de cada perfil. */
 const MINHA_VEZ: Record<Perfil, StatusPedido[]> = {
@@ -28,12 +31,33 @@ const MINHA_VEZ: Record<Perfil, StatusPedido[]> = {
 }
 
 /** pedidos: só os enviados (rascunho não entra em filas nem indicadores); rascunhos à parte. */
-export type Base = { pedidos: Pedido[]; rascunhos: Pedido[]; eventos: Map<string, EventoCiclo[]>; itens: PedidoItem[]; params: Record<string, string>; campanhas: Campanha[] }
+/** inclusoes: por pedido; semPlano: itens incluídos depois do plano concluído que o PCP ainda não planejou. */
+export type Base = { pedidos: Pedido[]; rascunhos: Pedido[]; eventos: Map<string, EventoCiclo[]>; itens: PedidoItem[]; params: Record<string, string>; campanhas: Campanha[]
+  inclusoes: Map<string, Inclusao[]>; semPlano: Map<string, number> }
 
 export async function carregarBaseInicio(): Promise<Base> {
-  const [todos, evs, itens, params, campanhas] = await Promise.all([listarPedidos(), listarTodosEventos(), listarTodosItens(), carregarParametros(), listarCampanhas().catch(() => [])])
+  const [todos, evs, itens, params, campanhas, incs] = await Promise.all([listarPedidos(), listarTodosEventos(), listarTodosItens(), carregarParametros(), listarCampanhas().catch(() => []), listarTodasInclusoes().catch(() => [])])
   const eventos = new Map<string, EventoCiclo[]>(); for (const e of evs) { const l = eventos.get(e.pedido_id) ?? []; l.push(e); eventos.set(e.pedido_id, l) }
-  return { pedidos: todos.filter((p) => p.status !== 'rascunho'), rascunhos: todos.filter((p) => p.status === 'rascunho'), eventos, itens, params, campanhas }
+  const inclusoes = new Map<string, Inclusao[]>(); for (const i of incs) { const l = inclusoes.get(i.pedido_id) ?? []; l.push(i); inclusoes.set(i.pedido_id, l) }
+  // Só busca o plano dos pedidos que têm item incluído e o plano já concluído.
+  const comIncluido = new Set(itens.filter((i) => i.inclusao_id).map((i) => i.pedido_id))
+  const alvo = todos.filter((p) => comIncluido.has(p.id) && planoJaConcluido(p.status)).map((p) => p.id)
+  const planejados = await listarSkusPlanejados(alvo).catch(() => null)
+  const semPlano = new Map<string, number>()
+  if (planejados) for (const id of alvo) {
+    const p = todos.find((x) => x.id === id)!
+    const its = itens.filter((i) => i.pedido_id === id)
+    const n = inclusoesSemPlano(p.status, its, new Set(its.filter((i) => planejados.has(`${id}|${i.sku}`)).map((i) => i.sku))).length
+    if (n) semPlano.set(id, n)
+  }
+  return { pedidos: todos.filter((p) => p.status !== 'rascunho'), rascunhos: todos.filter((p) => p.status === 'rascunho'), eventos, itens, params, campanhas, inclusoes, semPlano }
+}
+
+/** Pendência do perfil além da etapa: inclusões para o Supply responder e itens incluídos para o PCP planejar. */
+function vezPorInclusao(base: Base, p: Pedido, perfil: Perfil): boolean {
+  if (perfil === 'supply') return (base.inclusoes.get(p.id) ?? []).some((i) => i.status === 'pendente')
+  if (perfil === 'pcp') return (base.semPlano.get(p.id) ?? 0) > 0
+  return false
 }
 
 export function Inicio() {
@@ -204,6 +228,7 @@ function CartaoPedido({ p, base }: { p: Pedido; base: Base }) {
         <span className="inline-flex items-center gap-1.5 rounded-full border border-linha-forte px-2.5 py-1 text-xs font-medium text-tinta-2"><ModalI size={13} aria-hidden /> {t(p.modal === 'maritimo' ? 'Marítimo' : 'Aéreo')}</span>
       </div>
       <ProgressoMini pedido={p} eventos={ev} />
+      <SeloInclusoesPedido inclusoes={base.inclusoes.get(p.id) ?? []} />
       <dl className="grid grid-cols-3 gap-3 text-sm">
         <div><dt className="text-xs text-tinta-3">{t('Embarque')}</dt><dd className="font-medium num">{fmtData(p.data_embarque)}</dd></div>
         <div><dt className="text-xs text-tinta-3">{t('Chegada')}</dt><dd className="font-medium num">{fmtData(p.data_chegada_fr)}</dd></div>
@@ -304,13 +329,15 @@ function InicioInterno({ base, perfil, nome, recarregar }: { base: Base; perfil:
 }
 
 
-export type LinhaPedidoLista = { p: Pedido; ev: EventoCiclo[]; c: ReturnType<typeof calcularCiclo>; r: ReturnType<typeof regrasDoModal>; total: number; minha: boolean; aberto: boolean }
+export type LinhaPedidoLista = { p: Pedido; ev: EventoCiclo[]; c: ReturnType<typeof calcularCiclo>; r: ReturnType<typeof regrasDoModal>; total: number; minha: boolean; aberto: boolean
+  incs: Inclusao[]; semPlano: number }
 
 /** Linhas da lista de pedidos (início e página Pedidos). */
 export function montarLinhas(base: Base, perfil: Perfil): LinhaPedidoLista[] {
   return base.pedidos.map((p) => {
     const ev = base.eventos.get(p.id) ?? []; const c = calcularCiclo(ev, p.criado_em, p.data_embarque); const r = regrasDoModal(base.params, p.modal ?? 'aereo')
-    return { p, ev, c, r, total: totalPedido(p, base.itens), minha: perfil === 'admin' ? false : MINHA_VEZ[perfil].includes(p.status), aberto: ABERTO(p.status) }
+    const minha = perfil === 'admin' ? false : MINHA_VEZ[perfil].includes(p.status) || vezPorInclusao(base, p, perfil)
+    return { p, ev, c, r, total: totalPedido(p, base.itens), minha, aberto: ABERTO(p.status), incs: base.inclusoes.get(p.id) ?? [], semPlano: base.semPlano.get(p.id) ?? 0 }
   }).sort((a, b) => Number(b.minha) - Number(a.minha) || Number(b.aberto) - Number(a.aberto) || a.p.data_embarque.localeCompare(b.p.data_embarque))
 }
 
@@ -322,7 +349,7 @@ export function TabelaPedidos({ linhas, vazio = 'Nenhum pedido neste filtro.' }:
     <>
             {/* Celular: lista de cartões */}
             <ul className="divide-y divide-linha md:hidden">
-              {linhas.map(({ p, ev, c, total, minha, aberto }) => (
+              {linhas.map(({ p, ev, c, total, minha, aberto, incs, semPlano }) => (
                 <li key={p.id}>
                   <Link to={`/pedidos/${p.id}`} className="block space-y-2 px-5 py-4 active:bg-tinta/[0.03]">
                     <div className="flex flex-wrap items-center gap-2">
@@ -330,6 +357,7 @@ export function TabelaPedidos({ linhas, vazio = 'Nenhum pedido neste filtro.' }:
                       <span className="font-medium text-tinta">{p.numero}</span>
                       {minha && <Selo tom="marca">sua vez</Selo>}
                       {p.fora_prazo && aberto && <Selo tom="atencao" icone={Clock3}>fora do prazo</Selo>}
+                      <SeloInclusoesPedido inclusoes={incs} semPlano={semPlano} />
                       <ChevronRight size={16} className="ml-auto text-tinta-3" aria-hidden />
                     </div>
                     <div className="flex items-center justify-between gap-3 text-xs text-tinta-2"><span>{ROTULO_STATUS[p.status]}{aberto && COM_QUEM[p.status] ? ` · com ${COM_QUEM[p.status]}` : ''}</span></div>
@@ -346,16 +374,17 @@ export function TabelaPedidos({ linhas, vazio = 'Nenhum pedido neste filtro.' }:
               <table className="grade">
                 <thead><tr><th>Pedido</th><th className="w-48">Etapa</th><th>Com</th><th>Embarque</th><th className="num">Valor</th><th className="w-8" /></tr></thead>
                 <tbody>
-                  {linhas.map(({ p, ev, c, r, total, minha, aberto }) => {
+                  {linhas.map(({ p, ev, c, r, total, minha, aberto, incs, semPlano }) => {
                     const ModalI = p.modal === 'maritimo' ? Ship : PlaneTakeoff
                     return (
                       <tr key={p.id} className="cursor-pointer" onClick={() => nav(`/pedidos/${p.id}`)}>
                         <td>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <ModalI size={15} className="shrink-0 text-tinta-3" aria-label={r.rotulo} />
-                            <Link to={`/pedidos/${p.id}`} className="font-medium text-tinta hover:underline" onClick={(e) => e.stopPropagation()}>{p.numero}</Link>
+                            <Link to={`/pedidos/${p.id}`} className="whitespace-nowrap font-medium text-tinta hover:underline" onClick={(e) => e.stopPropagation()}>{p.numero}</Link>
                             {minha && <Selo tom="marca">sua vez</Selo>}
                             {p.fora_prazo && aberto && <Selo tom="atencao" icone={Clock3} title={p.justificativa_prazo ?? ''}>fora do prazo</Selo>}
+                            <SeloInclusoesPedido inclusoes={incs} semPlano={semPlano} />
                           </div>
                           {p.po_franca && <div className="mt-0.5 pl-6 text-xs text-tinta-3">PO {p.po_franca}</div>}
                         </td>

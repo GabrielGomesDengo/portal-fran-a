@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowRight, CalendarClock, ClipboardCheck, Download, Factory, FileText, Hourglass, MessageSquareWarning, MoreHorizontal, PackageCheck, PlaneTakeoff, Ship, Truck, Undo2, XCircle,
+  ArrowRight, CalendarClock, ClipboardCheck, Download, Factory, FileText, Hourglass, MessageSquareWarning, MoreHorizontal, PackageCheck, PackagePlus, PlaneTakeoff, Ship, Truck, Undo2, XCircle,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
@@ -25,13 +25,18 @@ import { IndicadorCiclo, SeloPrazo, resumoCiclo } from '../../components/Ciclo'
 import { CartoesAtendimento, ROTULO_FONTE, TabelaAtendimento } from '../../components/Atendimento'
 import { linhasAtendimento, resumirAtendimento } from '../../dominio/atendimento'
 import { RastreioPedido } from './RastreioPedido'
+import { PainelInclusoes } from './PainelInclusoes'
+import { listarInclusoes } from '../../dados/inclusoes'
+import { inclusoesSemPlano, type Inclusao } from '../../dominio/inclusao'
+import { SeloInclusao, fundoInclusao, inclusoesPorSku } from '../../components/Inclusao'
 import { Abas, Aviso, CabecalhoPagina, Selo, type Aba, type Tom } from '../../components/ui'
 import type { FaixaContractDate } from '../../dominio/contractDate'
 import { ROTULO_STATUS, type Perfil, type Pedido as TPedido, type PedidoItem, type Produto, type StatusPedido } from '../../tipos/dominio'
 
 type Evento = { para_status: StatusPedido; motivo: string | null; criado_em: string }
 export type Dados = { pedido: TPedido; itens: PedidoItem[]; produtos: Produto[]; eventos: Evento[]; alteracoes: Alteracao[]; contract: FaixaContractDate[]; plano: LotePlano[]; leadEstoque: number; antecedenciaEstoque: number
-  recebimentos: Recebimento[]; packing: { pl: PackingList; pallets: Pallet[] } | null; invoice: { invoice: Invoice; linhas: InvoiceLinha[]; creditNotes: CreditNote[] } | null; params: Record<string, string> }
+  recebimentos: Recebimento[]; packing: { pl: PackingList; pallets: Pallet[] } | null; invoice: { invoice: Invoice; linhas: InvoiceLinha[]; creditNotes: CreditNote[] } | null; params: Record<string, string>
+  inclusoes: Inclusao[] }
 
 type AbaId = 'pedido' | 'plano' | 'recebimento' | 'documentos' | 'historico'
 const POS_PLANO: StatusPedido[] = ['plano_concluido', 'em_recebimento', 'packing_list', 'invoice_gerada', 'concluido']
@@ -52,6 +57,12 @@ const COM_QUEM: Partial<Record<StatusPedido, string>> = {
   aprovado: 'PCP', em_planejamento_pcp: 'PCP', plano_concluido: 'Operações', em_recebimento: 'Operações', packing_list: 'Operações', invoice_gerada: 'Operações',
 }
 
+/** Nome legível de cada tipo de registro da trilha de ajustes. */
+const ROTULO_CAMPO: Record<string, string> = {
+  quantidade: 'quantidade', item_incluido: 'item incluído pelo Supply', item_removido: 'item removido', data_embarque: 'Data de embarque', observacao: 'Observação',
+  inclusao_solicitada: 'inclusão solicitada pela França', inclusao_aprovada: 'inclusão aprovada', inclusao_recusada: 'inclusão recusada', inclusao_cancelada: 'inclusão cancelada pela França',
+}
+
 type Acao = { tom: Tom; icone: LucideIcon; titulo: string; texto: string; botao?: { rotulo: string; onClick?: () => void; aba?: AbaId } }
 
 export function Pedido() {
@@ -65,8 +76,8 @@ export function Pedido() {
 
   const carregar = useCallback(() => {
     if (!id) return
-    Promise.all([carregarPedido(id), listarProdutos(), listarEventos(id), listarAlteracoes(id), carregarTabelaContract(), listarPlano(id), carregarParametros(), listarRecebimentos(id), carregarPackingList(id), carregarInvoice(id)])
-      .then(([d, produtos, eventos, alteracoes, c, plano, params, recebimentos, packing, invoice]) => setDados({ ...d, produtos, eventos: eventos as Evento[], alteracoes, contract: c.tabela, plano,
+    Promise.all([carregarPedido(id), listarProdutos(), listarEventos(id), listarAlteracoes(id), carregarTabelaContract(), listarPlano(id), carregarParametros(), listarRecebimentos(id), carregarPackingList(id), carregarInvoice(id), listarInclusoes(id).catch(() => [] as Inclusao[])])
+      .then(([d, produtos, eventos, alteracoes, c, plano, params, recebimentos, packing, invoice, inclusoes]) => setDados({ ...d, produtos, eventos: eventos as Evento[], alteracoes, contract: c.tabela, plano, inclusoes,
         ...(() => { const r = regrasDoModal(params, d.pedido.modal ?? 'aereo'); return { leadEstoque: r.leadEstoqueDias, antecedenciaEstoque: r.antecedenciaEstoqueDias } })(), recebimentos, packing, invoice, params }))
       .catch(setErro)
   }, [id])
@@ -74,7 +85,7 @@ export function Pedido() {
 
   if (erro && !dados) return <Erro erro={erro} />
   if (!dados || !user || !perfil) return <Carregando />
-  const { pedido, itens, produtos, eventos, alteracoes, contract, plano, leadEstoque, antecedenciaEstoque, recebimentos, packing, invoice, params } = dados
+  const { pedido, itens, produtos, eventos, alteracoes, contract, plano, leadEstoque, antecedenciaEstoque, recebimentos, packing, invoice, params, inclusoes } = dados
   const regras = regrasDoModal(params, pedido.modal ?? 'aereo')
   // Rascunho ainda não é pedido: abre direto no editor para continuar de onde parou.
   if (pedido.status === 'rascunho') return <Navigate to={`/pedidos/novo?rascunho=${pedido.id}`} replace />
@@ -94,6 +105,9 @@ export function Pedido() {
   const motivoRecusa = [...eventos].reverse().find((e) => e.para_status === 'recusado_supply')?.motivo ?? null
   const podeReabrir = ehAdmin && (st === 'aprovado' || st === 'em_planejamento_pcp' || st === 'plano_concluido')
   const ciclo = resumoCiclo(pedido, eventos)
+  const incPendentes = inclusoes.filter((i) => i.status === 'pendente')
+  const incPorSku = inclusoesPorSku(itens, inclusoes)
+  const incSemPlano = inclusoesSemPlano(st, itens, new Set(plano.map((l) => l.sku)))
 
   const aba = ((sp.get('aba') as AbaId | null) ?? abaDaEtapa(st))
   const irPara = (a: AbaId) => { const n = new URLSearchParams(sp); n.set('aba', a); n.delete('novo'); setSp(n, { replace: true }); window.scrollTo({ top: document.getElementById('abas-pedido')!.offsetTop - 80, behavior: 'smooth' }) }
@@ -115,6 +129,8 @@ export function Pedido() {
     if (st === 'concluido') return { tom: 'ok', icone: PackageCheck, titulo: 'Pedido concluído', texto: 'Invoice emitida e carga liberada. Os documentos estão na aba Documentos.', botao: { rotulo: 'Ver documentos', aba: 'documentos' } }
     if (ehSupply && st === 'enviado') return { tom: 'marca', icone: ClipboardCheck, titulo: 'Validar o pedido da França', texto: pedido.fora_prazo ? 'Pedido colocado fora do prazo: ao aprovar, você confirma a exceção.' : 'Confira quantidades, data de embarque e aprove, ajuste ou recuse.', botao: { rotulo: 'Iniciar validação', onClick: () => mudar('em_validacao_supply') } }
     if (ehSupply && st === 'em_validacao_supply') return { tom: 'marca', icone: ClipboardCheck, titulo: 'Concluir a validação', texto: 'Edite o que precisar na aba Pedido e escolha aprovar, enviar ajuste para a França ou recusar.', botao: { rotulo: 'Ir para a validação', aba: 'pedido' } }
+    if (ehSupply && incPendentes.length > 0) return { tom: 'marca', icone: PackagePlus, titulo: incPendentes.length === 1 ? 'Responder 1 inclusão da França' : `Responder ${incPendentes.length} inclusões da França`, texto: 'A França pediu itens novos neste pedido. Aprove ou recuse cada um; o pedido segue na etapa atual.', botao: { rotulo: 'Ver inclusões', aba: 'pedido' } }
+    if (ehPCP && incSemPlano.length > 0) return { tom: 'marca', icone: Factory, titulo: incSemPlano.length === 1 ? 'Planejar 1 item incluído' : `Planejar ${incSemPlano.length} itens incluídos`, texto: 'Inclusões aprovadas depois do plano concluído. Defina atendimento, quantidade e data de produção e salve o plano.', botao: { rotulo: 'Ir para o plano', aba: 'plano' } }
     if (ehPCP && st === 'aprovado') return { tom: 'marca', icone: Factory, titulo: 'Montar o plano de produção', texto: `Produzir até ${fmtData(somarDiasLocal(pedido.data_embarque, -(leadEstoque + antecedenciaEstoque)))} para estar no estoque a tempo.`, botao: { rotulo: 'Iniciar plano', onClick: () => mudar('em_planejamento_pcp') } }
     if (ehPCP && st === 'em_planejamento_pcp') return { tom: 'marca', icone: Factory, titulo: 'Concluir o plano de produção', texto: 'Defina lotes, quantidades e datas; ao concluir, o convite da reunião no Teams é gerado.', botao: { rotulo: 'Ir para o plano', aba: 'plano' } }
     if (ehOps && (st === 'plano_concluido' || st === 'em_recebimento')) return { tom: 'marca', icone: Truck, titulo: 'Receber a produção', texto: `Confirme lote, fabricação e quantidade. Tudo no estoque até ${fmtData(somarDiasLocal(pedido.data_embarque, -antecedenciaEstoque))}.`, botao: { rotulo: 'Ir para o recebimento', aba: 'recebimento' } }
@@ -126,7 +142,7 @@ export function Pedido() {
   })()
 
   const abas: Aba<AbaId>[] = [
-    { id: 'pedido', rotulo: 'Pedido', contador: itens.length },
+    { id: 'pedido', rotulo: 'Pedido', contador: incPendentes.length ? `${itens.length} +${incPendentes.length}` : itens.length, tom: incPendentes.length && ehSupply ? 'marca' : undefined },
     { id: 'plano', rotulo: 'Plano PCP', desabilitada: !(['aprovado', 'em_planejamento_pcp'] as StatusPedido[]).includes(st) && !POS_PLANO.includes(st), tom: aba !== 'plano' && abaDaEtapa(st) === 'plano' ? 'marca' : undefined, contador: abaDaEtapa(st) === 'plano' ? '•' : undefined },
     { id: 'recebimento', rotulo: 'Recebimento', desabilitada: !EM_OPS.includes(st), contador: recebimentos.length ? `${recebimentos.filter((r) => r.qtd_recebida > 0).length}` : abaDaEtapa(st) === 'recebimento' ? '•' : undefined, tom: abaDaEtapa(st) === 'recebimento' ? 'marca' : undefined },
     { id: 'documentos', rotulo: 'Documentos', desabilitada: !DOCS.includes(st), contador: abaDaEtapa(st) === 'documentos' && st !== 'concluido' ? '•' : undefined, tom: abaDaEtapa(st) === 'documentos' && st !== 'concluido' ? 'marca' : undefined },
@@ -207,8 +223,9 @@ export function Pedido() {
 
         {abaAtiva === 'pedido' && (
           <div className="space-y-5">
+            <PainelInclusoes pedido={pedido} inclusoes={inclusoes} produtos={produtos} podeResponder={ehSupply} aoConcluir={carregar} />
             {ehSupply && st === 'em_validacao_supply' ? (
-              <PainelSupply key={pedido.atualizado_em} pedido={pedido} itens={itens} produtos={produtos} contract={contract} userId={user.id} aoConcluir={carregar} />
+              <PainelSupply key={`${pedido.atualizado_em}-${itens.length}`} pedido={pedido} itens={itens} produtos={produtos} contract={contract} userId={user.id} aoConcluir={carregar} />
             ) : (
               <>
                 {ehAdmin && (st === 'aguardando_fr' || st === 'recusado_supply') && (
@@ -219,9 +236,9 @@ export function Pedido() {
                     <table className="grade">
                       <thead><tr><th>Produto</th><th>UM</th><th className="num">Solicitado</th><th className="num">Aprovado</th><th className="num">Preço</th><th className="num">Total</th></tr></thead>
                       <tbody>
-                        {itens.map((i) => { const p = prod(i.sku); const dif = i.qtd_aprovada !== null && i.qtd_aprovada !== i.qtd_solicitada; return (
-                          <tr key={i.id}>
-                            <td><div className="font-medium text-tinta">{p?.descricao_br ?? i.sku}</div><div className="text-xs text-tinta-3"><span className="font-mono">{i.sku}</span>{i.observacao ? ` · ${i.observacao}` : ''}</div></td>
+                        {itens.map((i) => { const p = prod(i.sku); const dif = i.qtd_aprovada !== null && i.qtd_aprovada !== i.qtd_solicitada; const inc = incPorSku.get(i.sku); return (
+                          <tr key={i.id} className={fundoInclusao(inc?.antecedencia_dias)}>
+                            <td><div className="font-medium text-tinta">{p?.descricao_br ?? i.sku}</div><div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-tinta-3"><span className="font-mono">{i.sku}</span>{i.observacao ? <span>· {i.observacao}</span> : null}{inc && <SeloInclusao dias={inc.antecedencia_dias} />}</div></td>
                             <td className="text-tinta-3">{p?.unidade === 'Kg' ? 'kg' : 'UNID'}</td>
                             <td className="num">{fmtNum(i.qtd_solicitada)}</td>
                             <td className="num">{i.qtd_aprovada === null ? <span className="text-tinta-3">—</span> : <span className={dif ? 'font-semibold text-alerta' : ''}>{fmtNum(i.qtd_aprovada)}</span>}</td>
@@ -254,13 +271,13 @@ export function Pedido() {
               {ehPCP && <div className="mt-3"><button className="btn-primario" disabled={ocupado} onClick={() => mudar('em_planejamento_pcp')}>Iniciar plano de produção</button></div>}
             </div>
           ) : (
-            <PainelPCP key={`pcp-${chave}`} pedido={pedido} itens={itens} produtos={produtos} plano={plano} contract={contract}
+            <PainelPCP key={`pcp-${chave}-${itens.length}`} pedido={pedido} itens={itens} produtos={produtos} plano={plano} contract={contract} inclusoes={inclusoes}
               leadEstoque={leadEstoque} antecedenciaEstoque={antecedenciaEstoque} userId={user.id} editavel={ehPCP && ['em_planejamento_pcp', 'plano_concluido', 'em_recebimento'].includes(st)} aoConcluir={carregar} />
           )
         )}
 
         {abaAtiva === 'recebimento' && (
-          <PainelRecebimento key={`rec-${chave}`} pedido={pedido} itens={itens} produtos={produtos} plano={plano} recebimentos={recebimentos} contract={contract}
+          <PainelRecebimento key={`rec-${chave}`} pedido={pedido} itens={itens} produtos={produtos} plano={plano} recebimentos={recebimentos} contract={contract} inclusoes={inclusoes}
             leadEstoque={leadEstoque} antecedenciaEstoque={antecedenciaEstoque} userId={user.id} editavel={ehOps && ['plano_concluido', 'em_recebimento', 'packing_list', 'invoice_gerada'].includes(st)} aoConcluir={carregar}
             depositoFranca={params.deposito_expedicao_franca ?? ''} />
         )}
@@ -293,12 +310,12 @@ export function Pedido() {
               </ol>
             </section>
             <section className="cartao">
-              <h2 className="mb-4 text-base font-semibold">Ajustes do Supply <span className="font-normal text-tinta-3">({alteracoes.length})</span></h2>
+              <h2 className="mb-4 text-base font-semibold">Ajustes e inclusões <span className="font-normal text-tinta-3">({alteracoes.length})</span></h2>
               {alteracoes.length === 0 ? <p className="text-sm text-tinta-3">Nenhum ajuste no pedido.</p> : (
                 <ul className="divide-y divide-linha text-sm">
                   {alteracoes.map((a) => (
                     <li key={a.id} className="py-2">
-                      <p><span className="font-medium">{a.sku ? `${prod(a.sku)?.descricao_br ?? a.sku}` : a.campo}</span>{a.sku ? <span className="text-tinta-3"> · {a.campo}</span> : null}</p>
+                      <p><span className="font-medium">{a.sku ? `${prod(a.sku)?.descricao_br ?? a.sku}` : ROTULO_CAMPO[a.campo] ?? a.campo}</span>{a.sku ? <span className="text-tinta-3"> · {ROTULO_CAMPO[a.campo] ?? a.campo}</span> : null}</p>
                       <p className="text-tinta-2"><span className="text-tinta-3 line-through">{a.valor_antigo ?? '—'}</span> → <b>{a.valor_novo ?? '—'}</b></p>
                       <p className="text-xs text-tinta-3">{new Date(a.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>
                     </li>

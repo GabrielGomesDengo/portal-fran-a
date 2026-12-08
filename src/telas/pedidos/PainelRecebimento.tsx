@@ -10,12 +10,16 @@ import { Erro } from '../../components/Carregando'
 import { ImportarEstoqueSap } from './ImportarEstoqueSap'
 import { Barra } from '../../components/ui'
 import type { Pedido, PedidoItem, Produto } from '../../tipos/dominio'
+import type { Inclusao } from '../../dominio/inclusao'
+import { SeloInclusao, fundoInclusao, inclusoesPorSku } from '../../components/Inclusao'
 
-export function PainelRecebimento({ pedido, itens, produtos, plano, recebimentos, contract, leadEstoque, antecedenciaEstoque, userId, editavel, aoConcluir, depositoFranca = '' }: {
+export function PainelRecebimento({ pedido, itens, produtos, plano, recebimentos, contract, leadEstoque, antecedenciaEstoque, userId, editavel, aoConcluir, depositoFranca = '', inclusoes = [] }: {
   pedido: Pedido; itens: PedidoItem[]; produtos: Produto[]; plano: LotePlano[]; recebimentos: Recebimento[]; contract: FaixaContractDate[]
-  leadEstoque: number; antecedenciaEstoque: number; userId: string; editavel: boolean; aoConcluir: () => void; depositoFranca?: string
+  leadEstoque: number; antecedenciaEstoque: number; userId: string; editavel: boolean; aoConcluir: () => void; depositoFranca?: string; inclusoes?: Inclusao[]
 }) {
   const prod = (sku: string) => produtos.find((p) => p.sku === sku)
+  const incPorSku = inclusoesPorSku(itens, inclusoes)
+  const semPlano = itens.filter((i) => incPorSku.has(i.sku) && !plano.some((l) => l.sku === i.sku))
   // Junta o que já foi recebido com os lotes do plano ainda sem recebimento (o PCP pode incluir lotes depois).
   const inicial = useMemo<Recebimento[]>(() => {
     const doPlano = (l: LotePlano): Recebimento => ({
@@ -93,6 +97,7 @@ export function PainelRecebimento({ pedido, itens, produtos, plano, recebimentos
           onCancelar={() => setImportando(false)}
           onAplicar={(novas, resumo) => { setLinhas(novas); setOrigemSap(resumo); setImportando(false); setSalvo(false) }} />
       )}
+      {semPlano.length > 0 && <p className="rounded-xl bg-alerta-suave px-4 py-3 text-sm text-tinta-2"><b className="text-tinta">{semPlano.length === 1 ? '1 item incluído aguarda o plano do PCP' : `${semPlano.length} itens incluídos aguardam o plano do PCP`}:</b> {semPlano.map((i) => prod(i.sku)?.descricao_br ?? i.sku).join(', ')}. Eles aparecem aqui assim que o PCP definir lote e data.</p>}
       {origemSap && <p className="rounded-md bg-ok/10 p-3 text-sm text-ok">Lotes preenchidos a partir do estoque SAP ({origemSap}). Revise a tabela e salve ou conclua o recebimento.</p>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[['OTIF volume', otif.volume], ['OTIF SKU', otif.sku], ['OTIF shelf life', otif.shelfLife], ['No estoque a tempo', otif.onTime]].map(([r, v]) => (
@@ -111,10 +116,11 @@ export function PainelRecebimento({ pedido, itens, produtos, plano, recebimentos
             {linhas.map((l, idx) => {
               const p = prod(l.sku); const av = l.validade && p?.shelf_life_dias ? avaliarValidade(l.validade, p.shelf_life_dias, pedido.data_chegada_fr, contract) : null
               const dif = (l.qtd_planejada ?? 0) !== l.qtd_recebida && l.qtd_recebida > 0
+              const inc = incPorSku.get(l.sku)
               return (
-                <tr key={idx}>
+                <tr key={idx} className={fundoInclusao(inc?.antecedencia_dias)}>
                   <td className="font-mono">{l.sku}{!l.plano_id && <span className="pill ml-1 bg-alerta/15 text-alerta">extra</span>}</td>
-                  <td>{p?.descricao_br}</td>
+                  <td>{p?.descricao_br}{inc && <div className="mt-0.5"><SeloInclusao dias={inc.antecedencia_dias} /></div>}</td>
                   <td className="num">{fmtNum(l.qtd_planejada)}</td>
                   <td>{editavel ? <input className="w-24 !py-1" value={l.lote ?? ''} onChange={(e) => set(idx, { lote: e.target.value || null })} placeholder="lote" /> : l.lote}</td>
                   <td>{editavel ? <input type="date" className="!py-1" value={l.data_fabricacao ?? ''} onChange={(e) => set(idx, { data_fabricacao: e.target.value || null })} /> : fmtData(l.data_fabricacao)}</td>

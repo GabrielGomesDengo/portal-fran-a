@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CircleDot, Clock3, Factory, FileText, PackageCheck, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Check, CircleDot, Clock3, Factory, FileText, PackageCheck, PackagePlus, type LucideIcon } from 'lucide-react'
 import type { Atualizacao, Marco } from '../dominio/rastreio'
 import { fmtData, fmtDataHora } from '../lib/formatos'
 import { t } from '../i18n/idioma'
@@ -27,6 +27,7 @@ export function Marcos({ marcos }: { marcos: Marco[] }) {
 const ICONE: Record<Atualizacao['tipo'], [LucideIcon, string]> = {
   status: [CircleDot, 'bg-tinta/[0.06] text-tinta'], producao: [Factory, 'bg-marca-suave text-tinta'], estoque: [PackageCheck, 'bg-ok-suave text-ok'],
   documento: [FileText, 'bg-info-suave text-info'], alerta: [AlertTriangle, 'bg-alerta-suave text-alerta'], previsao: [Clock3, 'border border-dashed border-tinta-3/60 bg-cartao text-tinta-3'],
+  inclusao: [PackagePlus, 'bg-inc-amarelo text-inc-amarelo-tinta'],
 }
 
 /** Histórico de atualizações, do mais recente (e previsões) para o mais antigo, como um rastreio de entrega. */

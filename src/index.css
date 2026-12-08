@@ -29,6 +29,14 @@
   --color-erro-suave: #fcebea;
   --color-info: #1d5fa8;
   --color-info-suave: #e8f0fa;
+
+  /* Inclusões em pedido enviado: cor pela antecedência da solicitação */
+  --color-inc-amarelo: #fff3bf;
+  --color-inc-amarelo-tinta: #7a5a00;
+  --color-inc-laranja: #ffe2c6;
+  --color-inc-laranja-tinta: #9a4300;
+  --color-inc-vermelho: #ffd9d5;
+  --color-inc-vermelho-tinta: #a3241b;
 }
 
 html, body, #root { min-height: 100dvh; background: var(--color-fundo); color: var(--color-tinta); -webkit-font-smoothing: antialiased; }

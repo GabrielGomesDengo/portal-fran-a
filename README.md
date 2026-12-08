@@ -39,6 +39,28 @@ No banco: o número `FR-AAMM-NNNN` e a data do pedido só nascem no envio (rascu
 França e para quem o criou, então não entra nas filas nem nos indicadores; no envio o banco
 confere de novo caixas fechadas (múltiplo atual) e sazonais dentro da campanha.
 
+### Inclusão de itens em pedido enviado (migration 016)
+
+Depois de enviar, a França pode **solicitar a inclusão** de produtos que ainda não estão no
+pedido (botão no acompanhamento do pedido; caixas fechadas e motivo obrigatório). O pedido
+**não muda de etapa**: cada item fica pendente até o Supply **aprovar** (pode ajustar as
+caixas) ou **recusar** com motivo, linha a linha, na aba Pedido. Aprovado, vira uma linha
+comum do pedido marcada como inclusão: o PCP planeja, Operações recebe e segue para packing
+list e invoice como as demais.
+
+- **Até quando:** aceita inclusão até o início do packing list. Se o pedido avança, é cancelado
+  ou recusado com inclusão pendente, ela expira sozinha com o motivo.
+- **Cores:** pela antecedência (dias até o embarque) congelada no dia da solicitação, com o
+  número de dias no selo. Mais de 30 dias: só o selo "Inclusão". 20 a 30: amarelo pastel.
+  15 a 19: laranja pastel. Menos de 15: vermelho pastel.
+- **Onde aparece:** selo e linha colorida no pedido, no plano do PCP, no recebimento, no
+  rastreio da França, nas listas de pedidos e no Excel (coluna "Inclusão" e aba "Inclusões").
+- **Sua vez:** o Supply vê pedidos com inclusões pendentes; o PCP vê pedidos com plano concluído
+  e item incluído ainda sem lote planejado.
+- **Banco:** tabela `pedido_inclusao` (só leitura pela API) e funções `solicitar_inclusao`,
+  `responder_inclusao` e `cancelar_inclusao`, que conferem perfil, etapa, caixas fechadas,
+  sazonais e duplicidade. Todo movimento fica no histórico de ajustes do pedido.
+
 ### Manutenção das bases (admin)
 
 Menu **Manutenção** (só admin): visão geral das bases e saúde do cadastro, importação por

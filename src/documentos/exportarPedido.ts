@@ -8,13 +8,19 @@ import { fmtData } from '../lib/formatos'
 import type { CreditNote, Invoice, InvoiceLinha, PackingList, Pallet, Recebimento } from '../dados/operacoes'
 import { linhaPesoDe, pesoBrutoLinha, pesoLiquidoLinha, totaisPallet } from '../dominio/pesos'
 import { avaliarValidade } from '../dominio/contractDate'
+import { faixaInclusao, type FaixaInclusao, type Inclusao } from '../dominio/inclusao'
 
 export type DadosExportacao = {
   pedido: Pedido; itens: PedidoItem[]; produtos: Produto[]; plano: LotePlano[]; alteracoes: Alteracao[]
   eventos: { para_status: StatusPedido; motivo: string | null; criado_em: string }[]
   contract: FaixaContractDate[]; leadEstoque: number; antecedenciaEstoque: number
   recebimentos?: Recebimento[]; packing?: { pl: PackingList; pallets: Pallet[] } | null; invoice?: { invoice: Invoice; linhas: InvoiceLinha[]; creditNotes: CreditNote[] } | null
+  inclusoes?: Inclusao[]
 }
+
+/** Mesmas cores pastel do portal para as linhas incluídas depois do envio. */
+const COR_INCLUSAO: Record<FaixaInclusao, string | null> = { normal: null, amarela: 'FFFFF3BF', laranja: 'FFFFE2C6', vermelha: 'FFFFD9D5' }
+const ROTULO_INC: Record<Inclusao['status'], string> = { pendente: 'Aguardando Supply', aprovada: 'Aprovada', recusada: 'Recusada', cancelada: 'Cancelada pela França', expirada: 'Expirada' }
 
 const AMARELO: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5B400' } }
 function cabecalho(ws: ExcelJS.Worksheet, titulos: string[]) {
@@ -31,8 +37,8 @@ export async function exportarPedidoExcel(d: DadosExportacao, opcoes: { somenteR
 
   // ---- Aba Pedido ----
   const ws = wb.addWorksheet('Pedido')
-  ws.columns = [{ width: 12 }, { width: 46 }, { width: 8 }, { width: 10 }, { width: 13 }, { width: 12 }, { width: 10 }, { width: 12 }, { width: 14 }, { width: 14 }, { width: 30 }]
-  ws.mergeCells('A1:K1'); ws.getCell('A1').value = `PEDIDO ${pedido.numero} — DENGO EUROPE SAS → DENGO CHOCOLATES SA`; ws.getCell('A1').font = { bold: true, size: 14 }
+  ws.columns = [{ width: 12 }, { width: 46 }, { width: 8 }, { width: 10 }, { width: 13 }, { width: 12 }, { width: 10 }, { width: 12 }, { width: 14 }, { width: 14 }, { width: 30 }, { width: 30 }]
+  ws.mergeCells('A1:L1'); ws.getCell('A1').value = `PEDIDO ${pedido.numero} — DENGO EUROPE SAS → DENGO CHOCOLATES SA`; ws.getCell('A1').font = { bold: true, size: 14 }
   const cab: [string, string][] = [
     ['Status', ROTULO_STATUS[pedido.status]], ['Modal', pedido.modal === 'maritimo' ? 'Marítimo' : 'Aéreo'], ['Data de embarque', fmtData(pedido.data_embarque)], ['Transit (dias)', String(pedido.transit_dias)],
     ['Chegada prevista FR', fmtData(pedido.data_chegada_fr)], ['PO França', pedido.po_franca ?? ''], ['Antecedência (dias)', pedido.antecedencia_dias === null ? '' : `${pedido.antecedencia_dias}${pedido.fora_prazo ? ' — fora do prazo' : ''}`], ['Criado em', new Date(pedido.criado_em).toLocaleString('pt-BR')],
@@ -40,15 +46,34 @@ export async function exportarPedidoExcel(d: DadosExportacao, opcoes: { somenteR
   ]
   cab.forEach(([k, v]) => { const r = ws.addRow([k, v]); r.getCell(1).font = { bold: true } })
   ws.addRow([])
-  cabecalho(ws, ['SKU', 'Produto', 'UM', 'Múltiplo/cx', 'Shelf life (d)', 'Solicitado', 'Caixas', 'Aprovado', 'Preço EUR', 'Total EUR', 'Observação'])
+  cabecalho(ws, ['SKU', 'Produto', 'UM', 'Múltiplo/cx', 'Shelf life (d)', 'Solicitado', 'Caixas', 'Aprovado', 'Preço EUR', 'Total EUR', 'Observação', 'Inclusão'])
+  const incs = d.inclusoes ?? []
+  const incPorId = new Map(incs.map((x) => [x.id, x]))
   let total = 0
   for (const i of itens) {
     const p = prod(i.sku); const qtd = i.qtd_aprovada ?? i.qtd_solicitada; const preco = i.preco_eur ?? p?.preco_interco_eur ?? 0; total += preco * qtd
-    ws.addRow([i.sku, p?.descricao_br ?? i.sku, p?.unidade ?? '', p?.multiplo_caixa ?? '', p?.shelf_life_dias ?? '', i.qtd_solicitada, i.caixas_solicitadas ?? '', i.qtd_aprovada ?? '', preco, preco * qtd, i.observacao ?? ''])
+    const inc = i.inclusao_id ? incPorId.get(i.inclusao_id) : undefined
+    const r = ws.addRow([i.sku, p?.descricao_br ?? i.sku, p?.unidade ?? '', p?.multiplo_caixa ?? '', p?.shelf_life_dias ?? '', i.qtd_solicitada, i.caixas_solicitadas ?? '', i.qtd_aprovada ?? '', preco, preco * qtd, i.observacao ?? '',
+      inc ? `Inclusão · ${inc.antecedencia_dias} d de antecedência (${fmtData(inc.solicitado_em.slice(0, 10))})` : ''])
+    const cor = inc ? COR_INCLUSAO[faixaInclusao(inc.antecedencia_dias)] : null
+    if (cor) r.eachCell({ includeEmpty: true }, (c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cor } } })
   }
   const tr = ws.addRow(['', '', '', '', '', '', '', '', 'TOTAL', total]); tr.font = { bold: true }
   ws.getColumn(9).numFmt = '€ #,##0.00'; ws.getColumn(10).numFmt = '€ #,##0.00'
   ws.addRow([]); ws.addRow(['Valores aproximados (preço interco EXW). Documento válido: invoice comercial.'])
+
+  // ---- Aba Inclusões (todas as solicitações, inclusive recusadas) ----
+  if (!opcoes.somenteResumo && incs.length > 0) {
+    const wn = wb.addWorksheet('Inclusões')
+    wn.columns = [{ width: 18 }, { width: 12 }, { width: 44 }, { width: 8 }, { width: 11 }, { width: 11 }, { width: 13 }, { width: 20 }, { width: 40 }, { width: 18 }, { width: 40 }]
+    cabecalho(wn, ['Solicitada em', 'SKU', 'Produto', 'Caixas', 'Solicitado', 'Aprovado', 'Antecedência (d)', 'Status', 'Motivo da França', 'Respondida em', 'Resposta'])
+    for (const x of incs) {
+      const r = wn.addRow([new Date(x.solicitado_em).toLocaleString('pt-BR'), x.sku, prod(x.sku)?.descricao_br ?? x.sku, x.caixas, x.qtd, x.qtd_aprovada ?? '', x.antecedencia_dias, ROTULO_INC[x.status], x.motivo,
+        x.respondido_em ? new Date(x.respondido_em).toLocaleString('pt-BR') : '', x.resposta ?? ''])
+      const cor = COR_INCLUSAO[faixaInclusao(x.antecedencia_dias)]
+      if (cor) r.getCell(7).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cor } }
+    }
+  }
 
   // ---- Aba Plano PCP ----
   if (!opcoes.somenteResumo && plano.length > 0) {

@@ -8,7 +8,7 @@ import { t, tp } from '../i18n/idioma'
 
 export type EstadoMarco = 'feito' | 'atual' | 'futuro'
 export type Marco = { chave: string; rotulo: string; data: string | null; previsto?: boolean; detalhe?: string; estado: EstadoMarco }
-export type Atualizacao = { data: string; titulo: string; detalhe?: string; tipo: 'status' | 'producao' | 'estoque' | 'documento' | 'alerta' | 'previsao' }
+export type Atualizacao = { data: string; titulo: string; detalhe?: string; tipo: 'status' | 'producao' | 'estoque' | 'documento' | 'alerta' | 'previsao' | 'inclusao' }
 
 export type EntradaRastreio = {
   criadoEm: string
